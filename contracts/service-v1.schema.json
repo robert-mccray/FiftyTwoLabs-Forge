@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forge sample service manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "name", "owner", "template", "adapters", "environment"],
+  "properties": {
+    "schemaVersion": {"const": "forge.service/v1"},
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$"},
+    "owner": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$"},
+    "template": {"const": "sample-http-service@1"},
+    "adapters": {"const": ["sample-http@1"]},
+    "environment": {"const": "local"}
+  }
+}
