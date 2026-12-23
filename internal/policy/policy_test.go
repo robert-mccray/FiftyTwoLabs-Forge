@@ -46,9 +46,30 @@ func TestCheckAllowsOnlyDefinedOptionsAndFiles(t *testing.T) {
 	}
 }
 
+// A caller must not be able to change the policy through what Lookup returns.
+func TestApprovedPolicyCannotBeChanged(t *testing.T) {
+	got, err := Lookup("sample-http@1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Files[0] = "other.py"
+	got.Measurements["requests"] = Measurement{Unit: "count", Max: 1e9}
+	got.Measurements["extra"] = Measurement{}
+	fresh, err := Lookup("sample-http@1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Files[0] != "app.py" || len(fresh.Measurements) != 3 || fresh.Measurements["requests"].Max != 20 {
+		t.Errorf("policy was changed: %+v %+v", fresh.Files, fresh.Measurements)
+	}
+	if err := fresh.Check(nil, map[string][]byte{"app.py": nil, "test_app.py": nil}); err != nil {
+		t.Error(err)
+	}
+}
+
 // Bounds must stay within what the request and response contracts allow.
 func TestApprovedAdaptersFitTheContract(t *testing.T) {
-	for _, a := range adapters {
+	for _, a := range approved() {
 		if a.Operation != "verify" || a.Script == "" || a.Timeout.Milliseconds() < 100 || a.Timeout.Minutes() > 5 ||
 			a.MaxOutput < 1024 || a.MaxOutput > 1<<20 || len(a.Options) > 16 || len(a.Measurements) == 0 || len(a.Measurements) > 32 {
 			t.Errorf("%s is outside the contract limits", a.ID)

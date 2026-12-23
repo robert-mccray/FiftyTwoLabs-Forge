@@ -40,7 +40,19 @@ type Result struct {
 
 func failure(reason string) Result { return Result{State: "failed", Outcome: "error", Reason: reason} }
 
-var errOutputLimit = errors.New("adapter output limit exceeded")
+var (
+	errOutputLimit = errors.New("adapter output limit exceeded")
+	errNotStopped  = errors.New("could not confirm the adapter's processes were stopped")
+)
+
+// processTree is an adapter and the processes it starts.
+type processTree interface {
+	prepare(*exec.Cmd)     // called before the adapter starts
+	add(*os.Process) error // contains the started adapter
+	kill() error           // stops everything; used as exec.Cmd.Cancel
+	stop() error           // stops what is left after the adapter exits; an error means something may still run
+	close()
+}
 
 // NewRequest builds the request for an approved adapter without running it.
 func NewRequest(in Input) (Request, error) {
@@ -77,6 +89,9 @@ func run(parent context.Context, a policy.Adapter, in Input) (Result, error) {
 
 	out := &limited{max: a.MaxOutput, exceeded: func() { cancel(errOutputLimit) }}
 	started, err := execute(ctx, a, in.Files, input, out)
+	if errors.Is(err, errNotStopped) {
+		return failure("internal_error"), nil // never report a pass while a helper may still run
+	}
 	// The first cause wins, so a kill is reported as what triggered it. A
 	// response that arrived complete before the stop still counts.
 	if cause := context.Cause(ctx); cause != nil && (err != nil || errors.Is(cause, errOutputLimit)) {
@@ -131,7 +146,7 @@ func execute(ctx context.Context, a policy.Adapter, files map[string][]byte, inp
 	cmd.Stdout = out // stderr is discarded, never stored
 	cmd.WaitDelay = time.Second
 	tree.prepare(cmd)
-	cmd.Cancel = func() error { return tree.kill(cmd.Process) }
+	cmd.Cancel = func() error { return tree.kill() }
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return false, err
@@ -148,9 +163,12 @@ func execute(ctx context.Context, a policy.Adapter, files map[string][]byte, inp
 	}
 	_ = stdin.Close()
 	err = cmd.Wait()
-	_ = tree.kill(cmd.Process) // stop any helper that outlived the adapter
+	stopped := tree.stop() // helpers may outlive the adapter
 	if contained != nil {
 		return false, contained
+	}
+	if stopped != nil {
+		return true, errNotStopped
 	}
 	return true, err
 }

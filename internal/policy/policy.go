@@ -38,23 +38,27 @@ type Adapter struct {
 	MaxOutput    int
 }
 
-var adapters = []Adapter{{
-	ID:        "sample-http@1",
-	Operation: "verify",
-	Script:    python.SampleHTTP,
-	Files:     []string{"app.py", "test_app.py"},
-	Measurements: map[string]Measurement{
-		"requests":            {Unit: "count", Min: 20, Max: 20},
-		"p95_ms":              {Unit: "ms", Min: 0.001, Max: 60_000},
-		"requests_per_second": {Unit: "requests_per_second", Min: 0.001, Max: 1_000_000},
-	},
-	Timeout:   30 * time.Second,
-	MaxOutput: 1 << 20,
-}}
+// approved builds the list anew on every call, so no caller can change it
+// through the maps and slices of an Adapter it was given.
+func approved() []Adapter {
+	return []Adapter{{
+		ID:        "sample-http@1",
+		Operation: "verify",
+		Script:    python.SampleHTTP,
+		Files:     []string{"app.py", "test_app.py"},
+		Measurements: map[string]Measurement{
+			"requests":            {Unit: "count", Min: 20, Max: 20},
+			"p95_ms":              {Unit: "ms", Min: 0.001, Max: 60_000},
+			"requests_per_second": {Unit: "requests_per_second", Min: 0.001, Max: 1_000_000},
+		},
+		Timeout:   30 * time.Second,
+		MaxOutput: 1 << 20,
+	}}
+}
 
 // Lookup returns an approved adapter by its exact, versioned ID.
 func Lookup(id string) (Adapter, error) {
-	for _, a := range adapters {
+	for _, a := range approved() {
 		if a.ID == id {
 			return a, nil
 		}

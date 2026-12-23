@@ -25,7 +25,7 @@
 | Too much output | failed / error | `output_limit` |
 | Non-zero exit | failed / error | `adapter_crashed` |
 | Malformed, mismatched or unapproved response | failed / error | `invalid_response` |
-| Could not start | failed / error | `internal_error` |
+| Could not start, or could not confirm that every process stopped | failed / error | `internal_error` |
 | Operator cancels | cancelled / error | `cancelled` |
 
 Policy refusals return an error before anything starts, and never repeat the rejected value.
@@ -68,13 +68,18 @@ The CLI change, same environment, before its commit:
 | Export of a record written by the `694c6d0` binary, by both binaries | Byte-identical |
 | Deliberate breakage of SIGTERM handling, recording after a cancel, and export redaction | All three caught by a test |
 
+After Codex's review of `5260849`, two security findings were fixed:
+
+1. `policy.Lookup` returned maps and slices shared with the approved list, so a caller could change the policy. The list is now built anew for each call.
+2. On Windows, a failed job stop skipped stopping the adapter itself, and a failed final cleanup was ignored. Both are now attempted, a pass is never reported when cleanup is unconfirmed, and the job uses `KILL_ON_JOB_CLOSE`.
+
 Go readers and JSON Schemas agree on every adapter response v1 and evidence v1 fixture and edge case. Hosted CI results are on the PR.
 
 ## Limitations
 
-- **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group.
+- **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group. The final group stop also runs after the adapter is reaped, so if no helper is left, the group number could in principle have been reused.
 - The signal test runs on Unix only. SIGTERM delivery on Windows has not been tested.
-- If Forge itself is killed outright (SIGKILL), the adapter is not stopped and the run stays `running`. Recovery of stale runs belongs to issue #4.
+- If Forge itself is killed outright (SIGKILL or the Windows equivalent), the run stays `running`. On Windows the job object then stops the adapter; on Unix nothing does. Recovery of stale runs belongs to issue #4.
 - The caller must supply approved files that match the source revision. The executor checks file names, not contents.
 
 ## Next action
