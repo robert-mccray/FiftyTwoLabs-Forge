@@ -179,3 +179,14 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+
+# Forge runtime state and binaries
+/forge
+/forge.exe
+/dist/
+/.forge/
+*.db
+*.db-*
+*.sqlite*
+__pycache__/
+*.pyc
