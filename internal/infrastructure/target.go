@@ -22,7 +22,8 @@ import (
 const Context = "kind-forge-local"
 
 const (
-	readTimeout = 10 * time.Second
+	// The first start of kubectl can take over 10 seconds on a busy Windows computer.
+	readTimeout = 45 * time.Second
 	maxConfig   = 1 << 20
 )
 

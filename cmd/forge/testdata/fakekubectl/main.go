@@ -30,7 +30,7 @@ func main() {
 	}
 	switch string(reply) {
 	case "hang":
-		time.Sleep(30 * time.Second)
+		time.Sleep(2 * time.Minute)
 	case "fail":
 		fmt.Fprintln(os.Stderr, "synthetic-private-detail")
 		os.Exit(1)

@@ -102,25 +102,34 @@ func TestRealKubectl(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config")
 	t.Setenv("KUBECONFIG", path)
 	const local = `"server":"https://127.0.0.1:41234",`
-	for entry, ok := range map[string]bool{
-		local:                               true, // although the current context is another cluster
-		`"server":"https://10.0.0.1:6443",`: false,
-		local + `"proxy-url":"http://10.0.0.1:3128",`: false,
+	// Each refusal must have its own reason, so that a slow kubectl cannot pass
+	// for a correct refusal.
+	read := func(what, want string) {
+		t.Helper()
+		begun := time.Now()
+		target, err := ReadTarget(context.Background())
+		t.Logf("%s: kubectl took %s", what, time.Since(begun))
+		if want == "" && (err != nil || target.Server != "https://127.0.0.1:41234") {
+			t.Errorf("%s: %+v, %v", what, target, err)
+		}
+		if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: %+v, %v; want %q", what, target, err, want)
+		}
+	}
+	for _, tc := range []struct{ what, entry, want string }{
+		{"local cluster that is not the current one", local, ""},
+		{"remote address", `"server":"https://10.0.0.1:6443",`, "loopback"},
+		{"proxy", local + `"proxy-url":"http://10.0.0.1:3128",`, "only a server and a certificate authority"},
 	} {
-		if err := os.WriteFile(path, []byte(config(entry)), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(config(tc.entry)), 0600); err != nil {
 			t.Fatal(err)
 		}
-		target, err := ReadTarget(context.Background())
-		if (err == nil) != ok || (ok && target.Server != "https://127.0.0.1:41234") {
-			t.Errorf("%s: %+v, %v", entry, target, err)
-		}
+		read(tc.what, tc.want)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ReadTarget(context.Background()); err == nil {
-		t.Error("missing configuration accepted")
-	}
+	read("missing configuration", "could not read context")
 }
 
 func TestPlan(t *testing.T) {
