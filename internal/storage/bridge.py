@@ -138,17 +138,24 @@ def insert_run(db, name, data):
 def backup(path):
     # BEGIN IMMEDIATE on the writer prevents concurrent changes; a separate
     # reader can still take a consistent SQLite online backup (including WAL).
-    fd, target = tempfile.mkstemp(prefix="forge-schema-v1-", suffix=".sqlite3",
-                                  dir=os.path.dirname(os.path.abspath(path)))
+    fd, partial = tempfile.mkstemp(prefix="forge-schema-v1-", suffix=".sqlite3.partial",
+                                   dir=os.path.dirname(os.path.abspath(path)))
     os.close(fd)
+    target = partial.removesuffix(".partial")
     source = sqlite3.connect(path, timeout=5)
-    dest = sqlite3.connect(target, timeout=5)
     try:
-        source.backup(dest)
-        require(dest.execute("PRAGMA integrity_check").fetchone()[0] == "ok")
+        dest = sqlite3.connect(partial, timeout=5)
+        try:
+            source.backup(dest)
+            require(dest.execute("PRAGMA integrity_check").fetchone()[0] == "ok")
+            require(dest.execute("PRAGMA user_version").fetchone()[0] == 1)
+        finally:
+            dest.close()
     finally:
-        dest.close()
         source.close()
+    # Never advertise an interrupted or unverified backup as restorable.
+    require(not os.path.exists(target))
+    os.rename(partial, target)
 
 
 def migrate(db, path):

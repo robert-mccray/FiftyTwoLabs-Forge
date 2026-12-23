@@ -159,6 +159,45 @@ class StorageTests(unittest.TestCase):
             with self.subTest(path=path.name), self.assertRaises(ValueError):
                 validate(json.loads(path.read_text(encoding="utf-8")))
 
+    def test_contract_edge_cases_and_duplicate_keys(self):
+        bridge = runpy.run_path(str(BRIDGE))
+        repo = BRIDGE.parents[2]
+        cases = json.loads((repo / "tests/contracts/testdata/edge-cases.json").read_text(encoding="utf-8"))
+        checked = 0
+        for case in cases:
+            schema = case["schema"]
+            if schema not in ("service-v1", "evidence-v1"):
+                continue
+            path = repo / "examples/contracts" / schema / "valid" / (case["base"] + ".json")
+            data = json.loads(path.read_text(encoding="utf-8"))
+            target = data
+            for key in case["path"][:-1]:
+                target = target[key]
+            key = case["path"][-1]
+            if case.get("remove"):
+                del target[key]
+            else:
+                target[key] = case["set"]
+            if schema == "service-v1":
+                data["root"] = str(self.root)
+            with self.subTest(schema=schema, reason=case["reason"]), self.assertRaises(ValueError):
+                bridge["service" if schema == "service-v1" else "evidence"](data)
+            checked += 1
+        self.assertGreater(checked, 40)
+        for raw in ('{"id":"a","id":"b"}', '{"metrics":{"requests":1,"requests":2}}',
+                    '{"value":NaN}', '{} {}'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                bridge["parse"](raw)
+
+    def test_unverified_backup_is_not_advertised(self):
+        self.legacy(self.passed)
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("PRAGMA user_version=99")
+        with self.assertRaises(ValueError):
+            runpy.run_path(str(BRIDGE))["backup"](str(self.db))
+        self.assertEqual(list(self.root.glob("forge-schema-v1-*.sqlite3")), [])
+        self.assertEqual(len(list(self.root.glob("forge-schema-v1-*.sqlite3.partial"))), 1)
+
     def test_tampered_row_refused(self):
         self.call("register", self.service)
         self.call("start", self.running)
