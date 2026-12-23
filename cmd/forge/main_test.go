@@ -116,6 +116,14 @@ func TestExecutableSmoke(t *testing.T) {
 		assertAbsent()
 	}
 	assertAbsent()
+	project := filepath.Join(dir, "invalid-project")
+	invoke(2, "project", "init", "--dir", project, "--name", "BAD_NAME", "--owner", "sample-team")
+	invoke(2, "project", "init", "--dir", project, "--name", "sample-api", "--owner", "BAD_OWNER")
+	if _, err := os.Stat(project); !os.IsNotExist(err) {
+		t.Fatalf("invalid project created output: %v", err)
+	}
+	invoke(1, "service", "register", "--manifest", filepath.Join(dir, "missing.json"))
+	assertAbsent()
 
 	// An existing unreadable-as-SQLite state file must remain byte-identical.
 	if err := os.Mkdir(home, 0700); err != nil {

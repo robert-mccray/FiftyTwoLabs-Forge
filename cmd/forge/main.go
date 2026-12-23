@@ -222,6 +222,9 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 		if err != nil {
 			return usageError(err)
 		}
+		if !catalog.ValidID(v["name"]) || !catalog.ValidID(v["owner"]) {
+			return usageError(errors.New("invalid project name or owner ID"))
+		}
 		if err := scaffold.Init(v["dir"], v["name"], v["owner"]); err != nil {
 			return err
 		}
@@ -231,6 +234,13 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 	if err != nil {
 		return usageError(err)
 	}
+	var registration catalog.Service
+	if args[0] == "service" && args[1] == "register" {
+		registration, err = catalog.Read(v["manifest"])
+		if err != nil {
+			return err
+		}
+	}
 	s, err := storage.Open()
 	if err != nil {
 		return err
@@ -239,10 +249,7 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 	case "service":
 		switch args[1] {
 		case "register":
-			service, err := catalog.Read(v["manifest"])
-			if err != nil {
-				return err
-			}
+			service := registration
 			var existing *catalog.Service
 			if err := s.Call(ctx, "service", map[string]string{"name": service.Name}, &existing); err != nil {
 				return err
