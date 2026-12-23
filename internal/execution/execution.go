@@ -50,7 +50,9 @@ type processTree interface {
 	prepare(*exec.Cmd)     // called before the adapter starts
 	add(*os.Process) error // contains the started adapter and lets it run
 	kill() error           // stops everything; used as exec.Cmd.Cancel
-	stop() error           // stops what is left after the adapter exits; an error means something may still run
+	// wait returns how the adapter exited, and stops every helper it left. A
+	// stopped error means something may still run.
+	wait() (exit, stopped error)
 	close()
 }
 
@@ -163,8 +165,7 @@ func execute(ctx context.Context, a policy.Adapter, files map[string][]byte, inp
 		_ = cmd.Process.Kill()
 	}
 	_ = stdin.Close()
-	err = cmd.Wait()
-	stopped := tree.stop() // helpers may outlive the adapter
+	err, stopped := tree.wait()
 	if contained != nil {
 		return false, contained
 	}

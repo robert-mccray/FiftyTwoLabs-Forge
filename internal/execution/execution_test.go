@@ -151,9 +151,9 @@ while not os.path.exists(r"` + mark + `.started"): time.sleep(0.02)
 
 type unstoppable struct{ processTree }
 
-func (u unstoppable) stop() error {
-	_ = u.processTree.stop()
-	return errors.New("synthetic failure")
+func (u unstoppable) wait() (error, error) {
+	exit, _ := u.processTree.wait()
+	return exit, errors.New("synthetic failure")
 }
 
 // A valid response must not count when cleanup cannot be confirmed.

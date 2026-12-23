@@ -124,6 +124,13 @@ func resume(pid uint32) error {
 // or stopping the job may have failed.
 func (t *jobObject) kill() error { return errors.Join(t.stop(), t.cmd.Process.Kill()) }
 
+// wait can stop the job after the adapter is gone, because the job handle never
+// refers to anything else.
+func (t *jobObject) wait() (exit, stopped error) {
+	exit = t.cmd.Wait()
+	return exit, t.stop()
+}
+
 func (t *jobObject) stop() error {
 	if ok, _, err := terminateJobObject.Call(uintptr(t.job), 1); ok == 0 {
 		return err

@@ -75,11 +75,13 @@ After Codex's review of `5260849`, two security findings were fixed:
 
 One hosted Windows job then failed once at `9b91c49` (PR #14): an adapter that exited very quickly was gone before it joined the job, so its result was `internal_error` instead of `invalid_response`. Starting the adapter suspended closes that gap, and `TestAdapterDoesNotRunBeforeItIsContained` covers it.
 
+Codex also asked for a fix to process-group number reuse on Unix. The executor now waits for the adapter to exit without reaping it, stops the group, and only then reaps it, so the number cannot belong to anything else. The executor therefore builds on Windows, Linux and macOS only; macOS is vetted, not run.
+
 Go readers and JSON Schemas agree on every adapter response v1 and evidence v1 fixture and edge case. Hosted CI results are on the PR.
 
 ## Limitations
 
-- **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group. The final group stop also runs after the adapter is reaped, so if no helper is left, the group number could in principle have been reused.
+- **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group. If Forge is killed on Windows in the instant before the adapter joins its job, a suspended process can remain; it never runs any code.
 - The signal test runs on Unix only. SIGTERM delivery on Windows has not been tested.
 - If Forge itself is killed outright (SIGKILL or the Windows equivalent), the run stays `running`. On Windows the job object then stops the adapter; on Unix nothing does. Recovery of stale runs belongs to issue #4.
 - The caller must supply approved files that match the source revision. The executor checks file names, not contents.
