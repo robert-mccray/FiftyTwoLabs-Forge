@@ -238,6 +238,23 @@ func TestExportDoesNotTrustStoredRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Edits the saved payload behind storage's back, in this test's own database.
+	tamper := func(record evidence.Record) {
+		t.Helper()
+		input, err := json.Marshal(map[string]any{"db": s.Path, "id": record.ID, "payload": record})
+		if err != nil {
+			t.Fatal(err)
+		}
+		const script = `import json, sqlite3, sys
+q = json.load(sys.stdin)
+db = sqlite3.connect(q["db"])
+with db:
+    assert db.execute("UPDATE runs SET payload=? WHERE id=?", (json.dumps(q["payload"]), q["id"])).rowcount == 1
+db.close()`
+		if _, err := runner.Run(ctx, script, input, 15*time.Second); err != nil {
+			t.Fatal(err)
+		}
+	}
 	export := func(id string, change func(*evidence.Record)) (string, error) {
 		t.Helper()
 		record, err := evidence.Start(id, "sample-api", time.Now())
@@ -253,10 +270,11 @@ func TestExportDoesNotTrustStoredRecords(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			change(&record)
 			if err := s.Call(ctx, "finish", record, &ignored); err != nil {
 				t.Fatal(err)
 			}
+			change(&record)
+			tamper(record)
 		}
 		var out bytes.Buffer
 		err = cli(ctx, []string{"evidence", "export", "--id", id, "--sanitized"}, &out)
