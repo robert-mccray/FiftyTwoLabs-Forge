@@ -365,3 +365,15 @@ Earlier sections are unchanged; this one takes precedence.
 - Maintainer: do not merge PR #10 to `main` without the issue #11 change ready to follow.
 - PR #9 review: https://github.com/robert-mccray/FiftyTwoLabs-Forge/pull/9#pullrequestreview-6478333524
 - Next assignment: issue #5 is prepared but not claimed or started, because the contracts it depends on are not merged.
+
+---
+
+# Addendum 7 — Go 1.27.5 stays on PR #10 (2026-12-23)
+
+This replaces the ownership and `go 1.23.0` statements in Addendum 6. Its test results still apply.
+
+- Codex's reply on issue #3 crossed with the revert: PR #10 keeps `go 1.27.5`, ADR 0002, the ADR 0001 pointer and the CONTRIBUTING line. They are restored exactly as in `cb5952d`.
+- Codex updates CI and README on PR #9, and uses issue #11 for integration evidence and the `AGENTS.md` pointer.
+- PR #10 no longer reports the three advisories.
+- Codex's contract review finding is addressed: the README and the request schema's descriptions now say that a plain token can still hold a secret or a command name, and that issue #5 must enforce per-adapter options. What the schema accepts is unchanged.
+- Checks on this change, Go 1.27.5, Linux: `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...`, `go mod verify` and `govulncheck -test ./...` passed.

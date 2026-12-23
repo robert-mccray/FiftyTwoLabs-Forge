@@ -53,7 +53,8 @@ An adapter reports only `assertion_failed`, `precondition_failed` or `adapter_er
 
 ## Adapter boundary
 
-- A request has no field for a command, path, environment variable or credential. Configuration is at most 16 flat options: booleans, integers or plain tokens.
+- A request has no dedicated field for a command, path, environment variable or credential. Configuration is at most 16 flat options: booleans, integers or plain tokens.
+- **The schema cannot tell what a token means.** A secret or a command name can match the token pattern. The executor (issue #5) must allow only the option names and values each adapter defines, redact before storing, and never pass a token to a shell.
 - A response has no free text, so raw output cannot enter evidence through it.
 - `sourceRevision` separates a Git commit from a template digest.
 - These limits reduce exposure. They are not a sandbox.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/robert-mccray/FiftyTwoLabs-Forge/contracts/adapter-request-v1.schema.json",
   "title": "Forge adapter request v1",
-  "description": "Forge to adapter. Carries no command, path, environment or credential.",
+  "description": "Forge to adapter. Has no dedicated field for a command, path, environment or credential.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -84,7 +84,7 @@
       "maximum": 1048576
     },
     "configuration": {
-      "description": "Adapter options: at most 16 flat scalars. Strings are plain tokens.",
+      "description": "Adapter options: at most 16 flat scalars. Strings are plain tokens, which can still hold a secret or a command name; the executor must allow only the names and values each adapter defines.",
       "type": "object",
       "maxProperties": 16,
       "propertyNames": {
