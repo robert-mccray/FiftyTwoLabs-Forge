@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "forge.adapter-request/v1",
+  "runId": "0123456789abcdef0123456789abcdef",
+  "adapter": "sample-http@1",
+  "operation": "verify",
+  "sourceRevision": {
+    "kind": "template-sha256",
+    "value": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+  },
+  "timeoutMs": 30000,
+  "maxOutputBytes": 1048576,
+  "configuration": {
+    "requests": 20,
+    "workers": 4
+  },
+  "expectedMeasurements": [
+    "requests",
+    "p95_ms",
+    "requests_per_second"
+  ]
+}

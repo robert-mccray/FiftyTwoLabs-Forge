@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "forge.adapter-request/v1",
+  "runId": "0123456789abcdef0123456789abcdef",
+  "adapter": "sample-http@1",
+  "operation": "verify",
+  "sourceRevision": {
+    "kind": "git-commit",
+    "value": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+  },
+  "timeoutMs": 30000,
+  "maxOutputBytes": 1048576,
+  "configuration": {},
+  "expectedMeasurements": [
+    "requests",
+    "p95_ms",
+    "requests_per_second"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "forge.evidence/v2",
+  "runId": "0123456789abcdef0123456789abcdef",
+  "jobId": "fedcba9876543210fedcba9876543210",
+  "service": "sample-api",
+  "adapter": "sample-http@1",
+  "sourceRevision": {
+    "kind": "template-sha256",
+    "value": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+  },
+  "testMode": "synthetic",
+  "startedAt": "2026-01-02T03:04:05Z",
+  "state": "cancelled",
+  "outcome": "skipped",
+  "scope": "synthetic loopback sample",
+  "limitations": [
+    "Local synthetic measurements, not a production benchmark."
+  ],
+  "finishedAt": "2026-01-02T03:04:06.5Z",
+  "reasonCode": "cancelled"
+}
