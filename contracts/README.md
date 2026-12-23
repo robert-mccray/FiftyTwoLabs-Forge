@@ -23,7 +23,7 @@ Any reader must also apply these.
 - Reject content after the JSON object.
 - Limit size before parsing.
 
-The current manifest reader does all three, with a 16 KiB limit. `runner.Verify` does not yet reject duplicate keys.
+The manifest, adapter response and evidence readers do all three. `forge verify` reads adapter responses this way.
 
 **Adapter request and response**
 - Accept a response only if its `runId` and `adapter` equal the request's.

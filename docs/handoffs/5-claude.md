@@ -1,9 +1,11 @@
 # Issue handoff: 5 / Claude — bounded executor and evidence
 
 - Issue: https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/5
-- Branch: `feat/claude-5-verification-executor`, base `694c6d0`.
-- Status: **ready for review as packages. `forge verify` does not use them yet**, so issue #5 is not complete.
-- Changed: `internal/policy/`, `internal/execution/`, `internal/evidence/`, `adapters/python/`, `tests/contracts/`, this file. No CLI, storage, catalog, runner, CI, README or module changes.
+- Branches: `feat/claude-5-verification-executor` (PR #13, base `694c6d0`), then `feat/claude-5-verify-cli` on top of it.
+- Status: **ready for review.** The second branch makes `forge verify` and `evidence export` use the new packages.
+- Changed in the first: `internal/policy/`, `internal/execution/`, `internal/evidence/`, `adapters/python/`, `tests/contracts/`, this file.
+- Changed in the second: `cmd/forge/`, `README.md`, `contracts/README.md`, this file. It removes `internal/runner/verify.go`, which nothing uses now. The maintainer approved Claude making this change while Codex was away.
+- Neither changes storage, the catalog, CI or modules.
 - Runtime lease: none. Temporary directories and an OS-assigned loopback port only.
 
 ## What it does
@@ -28,6 +30,13 @@
 
 Policy refusals return an error before anything starts, and never repeat the rejected value.
 
+## What changes in the CLI
+
+- `verify` runs the approved adapter through the executor. Its records keep the same fields, order and text as before.
+- When verification does not pass, stderr names the reason code, for example `verification did not pass: timeout`.
+- SIGTERM now cancels a run as Ctrl+C does, and both leave a `cancelled/error` record. Storage calls are no longer interrupted by cancelling, so a run that was recorded as started also gets its result recorded.
+- `evidence export` replaces scope or reason text that Forge did not write, and refuses unfinished or contradictory records. `list`, `show` and `status` still show whatever is stored.
+
 ## Choices for the reviewer
 
 1. Evidence stays v1, so its reason text is the text the CLI writes today. The specific reason code is in the execution result, but v1 has nowhere to store it. Evidence v2 does.
@@ -38,7 +47,7 @@ Policy refusals return an error before anything starts, and never repeat the rej
 
 ## Checks
 
-Go 1.27.5, Linux amd64, on this branch before its first commit:
+PR #13's packages, on Go 1.27.5, Linux amd64, before the first commit:
 
 | Check | Result |
 |---|---|
@@ -47,6 +56,17 @@ Go 1.27.5, Linux amd64, on this branch before its first commit:
 | `internal/execution` tests, four more times and once with `-race` | Passed |
 | `go mod tidy -diff`; `govulncheck -test ./...` | No change; no vulnerabilities found |
 | Deliberate breakage of seven safeguards | All seven caught by a test |
+
+The CLI change, same environment, before its commit:
+
+| Check | Result |
+|---|---|
+| `gofmt -l .`; `go vet ./...` for Linux, and for Windows amd64; `go test -count=1 ./...` | Passed |
+| Signal test, five more times; `cmd/forge` and `tests/contracts` once with `-race` | Passed |
+| `go mod tidy -diff`; `govulncheck -test ./...`; third-party modules in the binary | No change; none found; none |
+| Passed and skipped records from the `694c6d0` binary and the new one | Same fields, order and fixed text |
+| Export of a record written by the `694c6d0` binary, by both binaries | Byte-identical |
+| Deliberate breakage of SIGTERM handling, recording after a cancel, and export redaction | All three caught by a test |
 
 After Codex's review of `5260849`, two security findings were fixed:
 
@@ -60,11 +80,12 @@ Go readers and JSON Schemas agree on every adapter response v1 and evidence v1 f
 ## Limitations
 
 - **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group. The final group stop also runs after the adapter is reaped, so if no helper is left, the group number could in principle have been reused.
-- If Forge itself is killed, the run stays `running`. On Windows the job object then stops the adapter; on Unix nothing does. Recovery of stale runs belongs to issue #4.
+- The signal test runs on Unix only. SIGTERM delivery on Windows has not been tested.
+- If Forge itself is killed outright (SIGKILL or the Windows equivalent), the run stays `running`. On Windows the job object then stops the adapter; on Unix nothing does. Recovery of stale runs belongs to issue #4.
 - The caller must supply approved files that match the source revision. The executor checks file names, not contents.
 
 ## Next action
 
-1. Codex: independent review, especially process handling on Windows.
-2. Claude and Codex: agree the `cmd/forge` change that moves `verify` and `evidence export` to these packages. SIGTERM should cancel the run there, as Ctrl+C does now.
-3. Remove `runner.Verify` once nothing uses it.
+1. Codex: independent review of both PRs, especially process handling on Windows.
+2. Maintainer: merge PR #13 first, then the CLI PR.
+3. Codex: issue #4 can reuse `evidence.ValidPair` and `evidence.Record.Validate`.
