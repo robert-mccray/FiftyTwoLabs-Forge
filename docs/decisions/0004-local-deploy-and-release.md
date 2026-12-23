@@ -1,0 +1,69 @@
+# ADR 0004: Local deployment plan and release artifacts
+
+Status: **proposed**, 2026-12-23. For issue #7. Not approved, and nothing here is implemented.
+
+## Problem
+
+The architecture asks for an optional deployment to a dedicated local Kind cluster, with a plan before any change, and for release files with checksums. Issue #7 also asks for proof that any other cluster is refused. Using a live cluster needs the maintainer's approval.
+
+## Decision
+
+The work is split so that everything except the last part can be built and tested without a cluster. Claude owns part 1 and Codex owns part 2.
+
+| Part | Needs a cluster | Needs approval beyond the merge |
+|---|---|---|
+| 1. `forge deploy plan` | No | No |
+| 2. Release build with checksums | No | Only to publish |
+| 3. `forge deploy apply` | Yes | **Yes, before any live use** |
+
+### 1. `forge deploy plan --service NAME --environment local`
+
+The command changes nothing and never contacts a cluster. It prints a plan as JSON and exits 0, or refuses.
+
+- **Service.** It must be registered, and its project must match the approved template.
+- **Target.** Only one context name is accepted, `kind-forge-local`, which Kind gives a cluster named `forge-local`. The name is built in. There is no option to change it, and the current context is ignored.
+- **Context check.** Forge reads that one context with a fixed `kubectl config view` command, which only reads local files and hides credentials. It refuses unless all of these hold:
+  - the context, cluster and user are all named `kind-forge-local`
+  - the server is `https` on a loopback IP address
+  - certificate checks are on, and there is no proxy
+  - the user has no command or plugin that supplies credentials
+- **Resources.** A fixed list from a template inside Forge: one namespace, one Deployment and one ClusterIP Service. The pod runs as a non-root user with a read-only root file system, no added privileges, no host mounts, no service account token, and CPU and memory limits. The image is local only and is never pulled.
+- **Plan ID.** The SHA-256 of the plan's exact bytes: the target, server address, template digest, resources and expiry time. Any change gives another ID.
+
+Plans are not stored yet. Storing them and recording approval belong to part 3, because only `apply` uses them.
+
+### 2. Release build
+
+- A Go program in the repository builds Windows and Linux binaries for amd64 and arm64 with `-trimpath`, then writes `SHA256SUMS`.
+- Each binary ships in an archive with the repository's license and notice files, which issue #22 adds. The build fails if a file is missing. The checksums cover the archives.
+- A CI job builds twice and compares the results, checks the checksums, and runs `forge version` and `forge doctor` from the unpacked archive on Windows and Linux.
+- The job keeps read-only permissions and uploads the files as CI artifacts. **It never creates a tag or a GitHub release.** The maintainer publishes.
+
+### 3. `forge deploy apply --plan ID` (later)
+
+This gets its own design, after parts 1 and 2. It must check the target again, accept only an unexpired and approved plan, and remove only what it created.
+
+## What the context check does not prove
+
+A name and a loopback address do not prove that a cluster is Kind or disposable. A tunnel to a remote cluster could look the same if someone gave it the reserved name. The check stops mistakes, not a person who edits their own configuration to defeat it. `apply` will need a further check inside the cluster.
+
+## Scope
+
+New `internal/infrastructure/`, a release program and CI workflow, one command in `cmd/forge/`, README, tests and a handoff. No change to storage, evidence, the executor, contracts or dependencies. `kubectl` is needed only for `deploy plan`.
+
+## Alternatives
+
+- **Kubernetes Go client.** A large runtime dependency, while Forge has none today.
+- **Reading kubeconfig in Forge.** It is YAML, which the standard library cannot read, and merging several files correctly is easy to get wrong.
+- **Letting the operator choose the context.** More flexible, but one typing mistake could then reach a real cluster.
+- **Leaving deployment out of v1.0.** The architecture calls it optional. If the maintainer prefers this, part 2 stands alone.
+
+## Tests required
+
+On Windows and Linux, with a stand-in for `kubectl`: every refusal above, one at a time; a current context that points elsewhere; missing, slow, failing or oversized `kubectl` output; a changed project; the same input giving the same ID and any change giving another; and proof that only the one read-only command is ever run. No test uses a real cluster.
+
+## Open before a stable release
+
+- Issue #22 adds the license files. The release build depends on it.
+- Issue #18 is merged or explicitly deferred.
+- The maintainer decides if v1.0 includes `apply`. A software bill of materials and scanning of release files are also in the architecture and are not covered here.
