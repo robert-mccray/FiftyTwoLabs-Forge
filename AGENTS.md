@@ -21,4 +21,4 @@ Local-first Go CLI internal developer platform; v1.0 is in-process CLI, SQLite s
 - Read docs/runbooks/parallel-development.md before using shared runtime resources. No destructive cleanup or live deployment without approval.
 
 ## Verification
-No Go module exists at baseline. After foundation lands: go fmt ./..., go vet ./..., go test ./..., go build ./cmd/forge. Use Python unittest/contract tests when adapters exist. Never assert these commands passed before implementation.
+The Go foundation exists. Run formatting checks on LF-normalized Go source, `go vet ./...`, `go test ./...`, and `go build ./cmd/forge`. Use a unique temporary `FORGE_HOME` for runtime checks; never overwrite local state. Run relevant Python and contract tests and report actual results. See docs/decisions/0001-contract-versioning.md for the scoped issue #3 dependency exception; coordinate go.mod/go.sum with issue #2. No production runtime dependency or minimum Go version change is approved.

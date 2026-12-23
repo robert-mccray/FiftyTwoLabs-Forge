@@ -1,6 +1,6 @@
 # Engineering roadmap
 
-This queue is a plan, not shipped functionality. Issues are authoritative for live status and ownership. Complete independent tasks in parallel; do not start blocked tasks.
+This queue is a plan, not shipped functionality. PR #1 delivered the initial development foundation; gap-check existing code before implementing remaining work. Issue #2 owns CLI/CI hardening; issue #3 owns contract schemas, fixtures, tests and the narrowly coordinated test-only dependency exception. Issues are authoritative for live status and ownership. Complete independent tasks in parallel; do not start blocked tasks.
 
 | Priority | Issue | Proposed owner | Dependencies |
 |---|---|---|---|
