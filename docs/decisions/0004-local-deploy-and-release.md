@@ -1,6 +1,6 @@
 # ADR 0004: Local deployment plan and release artifacts
 
-Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is implemented in a later pull request. Parts 2 and 3 are not.
+Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is merged in PR #24. Part 2 is not built yet. **The maintainer decided on 2026-12-23 that part 3, `apply`, is not in v1.0.**
 
 ## Problem
 
@@ -42,7 +42,7 @@ Plans are not stored yet. Storing them and recording approval belong to part 3, 
 - A CI job builds twice and compares the results, checks the checksums, and runs `forge version` and `forge doctor` from the unpacked archive on Windows and Linux.
 - The job keeps read-only permissions and uploads the files as CI artifacts. **It never creates a tag or a GitHub release.** The maintainer publishes.
 
-### 3. `forge deploy apply --plan ID` (later)
+### 3. `forge deploy apply --plan ID` (after v1.0)
 
 This gets its own design, after parts 1 and 2. It must check the target again, accept only an unexpired and approved plan, and remove only what it created.
 
@@ -69,4 +69,4 @@ On Windows and Linux, with a stand-in for `kubectl`: every refusal above, one at
 
 - Issue #22 adds the license files. The release build depends on it.
 - Issue #18 is merged or explicitly deferred.
-- The maintainer decides if v1.0 includes `apply`. A software bill of materials and scanning of release files are also in the architecture and are not covered here.
+- A software bill of materials and scanning of release files are also in the architecture and are not covered here.
