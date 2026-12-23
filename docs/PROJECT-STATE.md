@@ -1,17 +1,20 @@
 # Project state
 
-Updated 2026-12-23 after maintainer-authorized PR #1 integration (merge commit `75f338c343ca76182c7fbd4aae7220ac94ad6e24`, tested foundation head `db25a911fc5acd957bf3f14a9008fe854e6d8f7f`). PR #8 reconciles the shared engineering workflow with the foundation and is documentation/process-only.
+Updated 2026-12-23 after maintainer-authorized integration of PRs #9, #10 and #12. Main merge commit `694c6d0ae55453d6b6df4e0fc444a2879d0b10a9`; exact tested tree `72207bfbdff469383b518cfb3202ae3dbb77c3e0`. Issues #2, #3 and #11 are complete and closed.
 
 ## Implemented development baseline
 
-Go CLI, strict JSON service manifest, embedded Python standard-library SQLite bridge, approved sample scaffold, bounded sample verification, durable evidence/status, sanitized export, and Windows/Linux CI. See [foundation notes](v1-foundation.md). This is 1.0.0-dev, not production-ready or a stable release.
+Go CLI with read-only doctor, portable exit codes and executable smoke tests; strict JSON service manifest; embedded Python standard-library SQLite bridge; approved sample scaffold and bounded sample verification; durable evidence/status and sanitized export. Versioned service, adapter request/response and evidence v1/v2-draft schemas with synthetic fixtures and contract tests. Go 1.27.5 minimum (ADR 0002), validator test-only, no third-party Go runtime modules. This is 1.0.0-dev, not production-ready or a stable release.
 
 ## Verification
 
-Foundation GitHub Actions run 51141332281 reported success. Local Windows Go vet/test/build and source-based version/doctor checks passed; Linux golden-path verification was reported in the contract gap assessment. A prior standalone Windows smoke invocation failed; distinguish that from the successful source-based checks. The reconciled documentation commit has not been independently runtime-tested on GitHub yet.
+[Post-merge CI run 51324649758](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51324649758): all four Windows/Ubuntu and Python 3.10/3.13 jobs succeeded, including pinned Go toolchain, module checks, formatting, vet, tests, build and production/test-inclusive vulnerability checks on each OS. Prior combined exact tree run 51323106360 also passed all four. See [integration handoff](handoffs/11-codex.md) for detailed results, resolved Windows newline issue and limitations. This does not establish production readiness.
 
 ## Remaining work
 
-Issue #2: read-only doctor, CLI/exit-code tests and CI hardening. Issue #3: versioned service, adapter and evidence schemas, fixtures and Go contract tests. Issues #4/#5 own durable state/outcome and adapter validation enforcement. Issues #6/#7 cover end-to-end expansion, optional local deployment and release gates. No general-purpose adapter execution, production deployment or release approval.
+- Issue #4: Codex, registry and SQLite persistence enforcement, tested migration and storage lifecycle.
+- Issue #5: Claude, bounded execution, evidence validation/redaction and coordinated CLI wiring. PR #13 is a partial deliverable, not integrated.
+- Issues #6/#7: end-to-end expansion, optional local deployment and release gates, dependent on #4/#5.
+- Hard-kill stale run recovery needs coordinated truthful representation; no fake source fingerprint, automatic age-only cancellation, or success inferred from missing evidence.
 
-See [roadmap](ROADMAP.md), [startup prompts](runbooks/agent-startup.md), and [contract decision](decisions/0001-contract-versioning.md). Review and claim issues before work. Each agent uses its own worktree, runtime state and handoff. The integration owner records verified merges, revisions, exact checks, blockers and next milestone. No automatic merges.
+See [roadmap](ROADMAP.md), [startup prompts](runbooks/agent-startup.md), [contract decision](decisions/0001-contract-versioning.md) and [Go decision](decisions/0002-minimum-go-version.md). Use issue ownership and isolated worktrees. Maintainer approves merges and live resource changes.
