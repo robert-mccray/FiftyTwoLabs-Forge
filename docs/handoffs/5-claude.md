@@ -23,7 +23,7 @@
 | Too much output | failed / error | `output_limit` |
 | Non-zero exit | failed / error | `adapter_crashed` |
 | Malformed, mismatched or unapproved response | failed / error | `invalid_response` |
-| Could not start | failed / error | `internal_error` |
+| Could not start, or could not confirm that every process stopped | failed / error | `internal_error` |
 | Operator cancels | cancelled / error | `cancelled` |
 
 Policy refusals return an error before anything starts, and never repeat the rejected value.
@@ -48,12 +48,17 @@ Go 1.27.5, Linux amd64, on this branch before its first commit:
 | `go mod tidy -diff`; `govulncheck -test ./...` | No change; no vulnerabilities found |
 | Deliberate breakage of seven safeguards | All seven caught by a test |
 
+After Codex's review of `5260849`, two security findings were fixed:
+
+1. `policy.Lookup` returned maps and slices shared with the approved list, so a caller could change the policy. The list is now built anew for each call.
+2. On Windows, a failed job stop skipped stopping the adapter itself, and a failed final cleanup was ignored. Both are now attempted, a pass is never reported when cleanup is unconfirmed, and the job uses `KILL_ON_JOB_CLOSE`.
+
 Go readers and JSON Schemas agree on every adapter response v1 and evidence v1 fixture and edge case. Hosted CI results are on the PR.
 
 ## Limitations
 
-- **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group.
-- If Forge itself is killed, the adapter is not stopped and the run stays `running`. Recovery of stale runs belongs to issue #4.
+- **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group. The final group stop also runs after the adapter is reaped, so if no helper is left, the group number could in principle have been reused.
+- If Forge itself is killed, the run stays `running`. On Windows the job object then stops the adapter; on Unix nothing does. Recovery of stale runs belongs to issue #4.
 - The caller must supply approved files that match the source revision. The executor checks file names, not contents.
 
 ## Next action

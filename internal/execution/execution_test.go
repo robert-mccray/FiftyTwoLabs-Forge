@@ -115,14 +115,28 @@ while not os.path.exists(r"` + mark + `.started"): time.sleep(0.02)
 		name, end, state, outcome, reason string
 	}{
 		{"timeout", "time.sleep(60)", "failed", "error", "timeout"},
+		{"cancel", "time.sleep(60)", "cancelled", "error", "cancelled"},
 		{"pass", passed, "succeeded", "passed", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			mark := filepath.Join(t.TempDir(), "mark")
 			a := adapter(reply + helper(mark) + tc.end)
-			a.Timeout = 3 * time.Second
-			got, err := run(context.Background(), a, input())
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.name == "cancel" {
+				go func() {
+					for ctx.Err() == nil {
+						if _, err := os.Stat(mark + ".started"); err == nil {
+							cancel()
+						}
+						time.Sleep(20 * time.Millisecond)
+					}
+				}()
+			} else {
+				a.Timeout = 3 * time.Second
+			}
+			got, err := run(ctx, a, input())
 			check(t, got, err, tc.state, tc.outcome, tc.reason)
 			if _, err := os.Stat(mark + ".started"); err != nil {
 				t.Fatalf("helper never ran, so this proves nothing: %v", err)
@@ -132,6 +146,28 @@ while not os.path.exists(r"` + mark + `.started"): time.sleep(0.02)
 				t.Error("helper outlived the run")
 			}
 		})
+	}
+}
+
+type unstoppable struct{ processTree }
+
+func (u unstoppable) stop() error {
+	_ = u.processTree.stop()
+	return errors.New("synthetic failure")
+}
+
+// A valid response must not count when cleanup cannot be confirmed.
+func TestUnconfirmedCleanupIsNotAPass(t *testing.T) {
+	original := newProcessTree
+	defer func() { newProcessTree = original }()
+	newProcessTree = func() (processTree, error) {
+		tree, err := original()
+		return unstoppable{tree}, err
+	}
+	got, err := run(context.Background(), adapter(reply+passed), input())
+	check(t, got, err, "failed", "error", "internal_error")
+	if got.Measurements != nil {
+		t.Error("measurements were kept")
 	}
 }
 
