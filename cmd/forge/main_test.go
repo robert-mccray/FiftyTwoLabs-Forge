@@ -11,6 +11,44 @@ import (
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/runner"
 )
 
+func TestReadOnlyDiagnosticsAndInvalidDispatch(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "absent-state")
+	t.Setenv("FORGE_HOME", home)
+	ctx := context.Background()
+	cases := []struct {
+		args []string
+		ok   bool
+	}{
+		{nil, true}, {[]string{"help"}, true}, {[]string{"--help"}, true},
+		{[]string{"-h"}, true}, {[]string{"version"}, true}, {[]string{"doctor"}, true},
+		{[]string{"unknown"}, false}, {[]string{"doctor", "extra"}, false},
+		{[]string{"version", "extra"}, false}, {[]string{"help", "extra"}, false},
+		{[]string{"service"}, false}, {[]string{"service", "unknown"}, false},
+		{[]string{"service", "register"}, false}, {[]string{"service", "list", "extra"}, false},
+		{[]string{"evidence", "unknown"}, false}, {[]string{"evidence", "export", "--id", "x"}, false},
+		{[]string{"verify"}, false}, {[]string{"status", "extra"}, false},
+	}
+	for _, tc := range cases {
+		var out bytes.Buffer
+		err := cli(ctx, tc.args, &out)
+		if (err == nil) != tc.ok {
+			t.Fatalf("%v: result %v, expected success=%v", tc.args, err, tc.ok)
+		}
+		if _, err := os.Stat(home); !os.IsNotExist(err) {
+			t.Fatalf("%v touched state: %v", tc.args, err)
+		}
+		if len(tc.args) == 1 && tc.args[0] == "doctor" {
+			var diagnostic map[string]any
+			if err := json.Unmarshal(out.Bytes(), &diagnostic); err != nil {
+				t.Fatal(err)
+			}
+			if diagnostic["state_inspected"] != false || diagnostic["python"] == nil || diagnostic["sqlite"] == nil {
+				t.Fatalf("unexpected diagnostic: %v", diagnostic)
+			}
+		}
+	}
+}
+
 func TestGoldenPath(t *testing.T) {
 	if _, err := runner.Python(); err != nil {
 		t.Fatal(err)

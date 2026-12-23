@@ -98,14 +98,94 @@ func main() {
 	}
 }
 
+// validateStateCommand rejects invalid command shapes before opening local state.
+func validateStateCommand(args []string) error {
+	var names []string
+	var flags []string
+	switch args[0] {
+	case "status":
+		flags = args[1:]
+	case "verify":
+		names, flags = []string{"service"}, args[1:]
+	case "service", "evidence":
+		if len(args) < 2 {
+			return errors.New("missing subcommand; run forge help")
+		}
+		flags = args[2:]
+		if args[0] == "service" {
+			switch args[1] {
+			case "register":
+				names = []string{"manifest"}
+			case "show":
+				names = []string{"name"}
+			case "list":
+			default:
+				return errors.New("unknown service subcommand")
+			}
+		} else {
+			switch args[1] {
+			case "list":
+			case "show":
+				names = []string{"id"}
+			case "export":
+				if len(flags) == 0 || flags[len(flags)-1] != "--sanitized" {
+					return errors.New("export requires --sanitized after --id RUN")
+				}
+				names, flags = []string{"id"}, flags[:len(flags)-1]
+			default:
+				return errors.New("unknown evidence subcommand")
+			}
+		}
+	default:
+		return errors.New("unknown command; run forge help")
+	}
+	if len(names) == 0 && len(flags) != 0 {
+		return errors.New("unexpected arguments; run forge help")
+	}
+	_, err := parse(flags, names...)
+	return err
+}
+
+func doctor(ctx context.Context, w io.Writer) error {
+	// Probe the interpreter and SQLite library without opening or creating Forge state.
+	const probe = `import json, sqlite3, sys
+if sys.version_info < (3, 10):
+    raise SystemExit(1)
+print(json.dumps({"sqlite": sqlite3.sqlite_version, "python": sys.version.split()[0]}))`
+	raw, err := runner.Run(ctx, probe, nil, 15*time.Second)
+	if err != nil {
+		return fmt.Errorf("Python 3.10+ and SQLite diagnostic failed: %w", err)
+	}
+	var d map[string]any
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return err
+	}
+	d["forge"], d["os"], d["architecture"] = version, runtime.GOOS, runtime.GOARCH
+	d["schema"] = 1 // supported schema, not an inspection of an existing database
+	d["state_inspected"] = false
+	optional := map[string]bool{}
+	for _, tool := range []string{"git", "docker", "kind", "kubectl", "gitleaks", "trivy"} {
+		_, err := exec.LookPath(tool)
+		optional[tool] = err == nil
+	}
+	d["optional_tools"] = optional
+	return output(w, d)
+}
+
 func cli(ctx context.Context, args []string, w io.Writer) error {
-	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
+	if len(args) == 0 || (len(args) == 1 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h")) {
 		_, err := fmt.Fprint(w, usage)
 		return err
 	}
 	if args[0] == "version" && len(args) == 1 {
 		_, err := fmt.Fprintln(w, version)
 		return err
+	}
+	if args[0] == "doctor" {
+		if len(args) != 1 {
+			return errors.New("doctor takes no arguments")
+		}
+		return doctor(ctx, w)
 	}
 	if args[0] == "project" && len(args) >= 2 && args[1] == "init" {
 		v, err := parse(args[2:], "dir", "name", "owner")
@@ -117,29 +197,14 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 		}
 		return output(w, map[string]string{"created": v["name"], "manifest": filepath.Join(v["dir"], "forge.json")})
 	}
+	if err := validateStateCommand(args); err != nil {
+		return err
+	}
 	s, err := storage.Open()
 	if err != nil {
 		return err
 	}
 	switch args[0] {
-	case "doctor":
-		if len(args) != 1 {
-			return errors.New("doctor takes no arguments")
-		}
-		var d map[string]any
-		if err := s.Call(ctx, "doctor", nil, &d); err != nil {
-			return err
-		}
-		d["forge"] = version
-		d["os"] = runtime.GOOS
-		d["architecture"] = runtime.GOARCH
-		optional := map[string]bool{}
-		for _, tool := range []string{"git", "docker", "kind", "kubectl", "gitleaks", "trivy"} {
-			_, err := exec.LookPath(tool)
-			optional[tool] = err == nil
-		}
-		d["optional_tools"] = optional
-		return output(w, d)
 	case "service":
 		if len(args) < 2 {
 			return errors.New("expected register, list or show")
