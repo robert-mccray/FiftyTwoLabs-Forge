@@ -27,6 +27,18 @@ On Windows PowerShell build with `go build -o forge.exe ./cmd/forge` and use `./
 ./forge evidence export --id RUN_ID --sanitized
 ```
 
+### CLI diagnostics and exit codes
+
+Run `forge help`, `forge --help`, or `forge -h` for the command list. `forge version` and help do not require Python or local state. `forge doctor` checks the Python 3.10+ interpreter and SQLite library, reports optional tool presence and the supported state schema, and does not create, open, migrate, or validate a Forge database (`state_inspected: false`). Optional tools are not required for the sample.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Command succeeded |
+| 1 | Operational failure, failed verification, or missing required prerequisite |
+| 2 | Invalid command or arguments |
+
+Malformed command shapes are rejected before opening local state. Errors are printed to stderr; verification can also emit a structured non-passing result to stdout. CI runs uncached Go tests (including a compiled executable smoke test), LF-normalized formatting, vet, Python sample tests and builds on Windows/Linux with Go 1.23.x and Python 3.10/3.13.
+
 Review the export before publishing. Default state is under the OS user configuration directory, in `FiftyTwoLabs/Forge`. Set `FORGE_HOME` to use a separate private directory; never commit the resulting SQLite database.
 
 ## Architecture

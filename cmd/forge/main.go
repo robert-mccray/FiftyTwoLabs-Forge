@@ -25,6 +25,7 @@ import (
 
 const version = "1.0.0-dev"
 const usage = `Forge - local-first engineering platform
+  forge help | --help | -h
   forge version
   forge doctor
   forge project init --dir PATH --name ID --owner ID
@@ -89,17 +90,38 @@ func parse(args []string, names ...string) (map[string]string, error) {
 	return result, nil
 }
 
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	if err := cli(ctx, os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "forge:", err)
-		os.Exit(1)
-	}
+const (
+	exitOK      = 0
+	exitFailure = 1
+	exitUsage   = 2
+)
+
+var errUsage = errors.New("invalid command usage")
+
+func usageError(err error) error {
+	return fmt.Errorf("%w: %v", errUsage, err)
 }
 
-// validateStateCommand rejects invalid command shapes before opening local state.
-func validateStateCommand(args []string) error {
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	code := runCLI(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+func runCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if err := cli(ctx, args, stdout); err != nil {
+		fmt.Fprintln(stderr, "forge:", err)
+		if errors.Is(err, errUsage) {
+			return exitUsage
+		}
+		return exitFailure
+	}
+	return exitOK
+}
+
+// parseStateCommand validates and parses command arguments once, before opening state.
+func parseStateCommand(args []string) (map[string]string, error) {
 	var names []string
 	var flags []string
 	switch args[0] {
@@ -109,7 +131,7 @@ func validateStateCommand(args []string) error {
 		names, flags = []string{"service"}, args[1:]
 	case "service", "evidence":
 		if len(args) < 2 {
-			return errors.New("missing subcommand; run forge help")
+			return nil, errors.New("missing subcommand; run forge help")
 		}
 		flags = args[2:]
 		if args[0] == "service" {
@@ -120,7 +142,7 @@ func validateStateCommand(args []string) error {
 				names = []string{"name"}
 			case "list":
 			default:
-				return errors.New("unknown service subcommand")
+				return nil, errors.New("unknown service subcommand")
 			}
 		} else {
 			switch args[1] {
@@ -129,21 +151,29 @@ func validateStateCommand(args []string) error {
 				names = []string{"id"}
 			case "export":
 				if len(flags) == 0 || flags[len(flags)-1] != "--sanitized" {
-					return errors.New("export requires --sanitized after --id RUN")
+					return nil, errors.New("export requires --sanitized after --id RUN")
 				}
 				names, flags = []string{"id"}, flags[:len(flags)-1]
 			default:
-				return errors.New("unknown evidence subcommand")
+				return nil, errors.New("unknown evidence subcommand")
 			}
 		}
 	default:
-		return errors.New("unknown command; run forge help")
+		return nil, errors.New("unknown command; run forge help")
 	}
 	if len(names) == 0 && len(flags) != 0 {
-		return errors.New("unexpected arguments; run forge help")
+		return nil, errors.New("unexpected arguments; run forge help")
 	}
-	_, err := parse(flags, names...)
-	return err
+	v, err := parse(flags, names...)
+	if err != nil {
+		return nil, err
+	}
+	for _, field := range []string{"service", "name"} {
+		if id, exists := v[field]; exists && !catalog.ValidID(id) {
+			return nil, errors.New("invalid service ID")
+		}
+	}
+	return v, nil
 }
 
 func doctor(ctx context.Context, w io.Writer) error {
@@ -183,22 +213,23 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 	}
 	if args[0] == "doctor" {
 		if len(args) != 1 {
-			return errors.New("doctor takes no arguments")
+			return usageError(errors.New("doctor takes no arguments"))
 		}
 		return doctor(ctx, w)
 	}
 	if args[0] == "project" && len(args) >= 2 && args[1] == "init" {
 		v, err := parse(args[2:], "dir", "name", "owner")
 		if err != nil {
-			return err
+			return usageError(err)
 		}
 		if err := scaffold.Init(v["dir"], v["name"], v["owner"]); err != nil {
 			return err
 		}
 		return output(w, map[string]string{"created": v["name"], "manifest": filepath.Join(v["dir"], "forge.json")})
 	}
-	if err := validateStateCommand(args); err != nil {
-		return err
+	v, err := parseStateCommand(args)
+	if err != nil {
+		return usageError(err)
 	}
 	s, err := storage.Open()
 	if err != nil {
@@ -206,15 +237,8 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 	}
 	switch args[0] {
 	case "service":
-		if len(args) < 2 {
-			return errors.New("expected register, list or show")
-		}
 		switch args[1] {
 		case "register":
-			v, err := parse(args[2:], "manifest")
-			if err != nil {
-				return err
-			}
 			service, err := catalog.Read(v["manifest"])
 			if err != nil {
 				return err
@@ -232,19 +256,12 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 			}
 			return output(w, result)
 		case "list":
-			if len(args) != 2 {
-				return errors.New("list takes no arguments")
-			}
 			var result []catalog.Service
 			if err := s.Call(ctx, "services", nil, &result); err != nil {
 				return err
 			}
 			return output(w, result)
 		case "show":
-			v, err := parse(args[2:], "name")
-			if err != nil {
-				return err
-			}
 			service, err := getService(ctx, s, v["name"])
 			if err != nil {
 				return err
@@ -252,41 +269,20 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 			return output(w, service)
 		}
 	case "verify":
-		v, err := parse(args[1:], "service")
-		if err != nil {
-			return err
-		}
 		service, err := getService(ctx, s, v["service"])
 		if err != nil {
 			return err
 		}
 		return verify(ctx, s, service, w)
 	case "evidence":
-		if len(args) < 2 {
-			return errors.New("expected list, show or export")
-		}
 		switch args[1] {
 		case "list":
-			if len(args) != 2 {
-				return errors.New("list takes no arguments")
-			}
 			var runs []Run
 			if err := s.Call(ctx, "runs", nil, &runs); err != nil {
 				return err
 			}
 			return output(w, runs)
 		case "show", "export":
-			extra := args[2:]
-			if args[1] == "export" {
-				if len(extra) == 0 || extra[len(extra)-1] != "--sanitized" {
-					return errors.New("export requires --sanitized after --id RUN")
-				}
-				extra = extra[:len(extra)-1]
-			}
-			v, err := parse(extra, "id")
-			if err != nil {
-				return err
-			}
 			var r *Run
 			if err := s.Call(ctx, "run", map[string]string{"id": v["id"]}, &r); err != nil {
 				return err
@@ -308,9 +304,6 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 			return output(w, r)
 		}
 	case "status":
-		if len(args) != 1 {
-			return errors.New("status takes no arguments")
-		}
 		var services []catalog.Service
 		var runs []Run
 		if err := s.Call(ctx, "services", nil, &services); err != nil {
