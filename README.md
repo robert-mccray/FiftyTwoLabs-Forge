@@ -37,7 +37,7 @@ Run `forge help`, `forge --help`, or `forge -h` for the command list. `forge ver
 | 1 | Operational failure, failed verification, or missing required prerequisite |
 | 2 | Invalid command or arguments |
 
-Malformed command shapes are rejected before opening local state. Errors are printed to stderr; verification can also emit a structured non-passing result to stdout. CI runs uncached Go tests (including a compiled executable smoke test), LF-normalized formatting, vet, Python sample tests and builds on Windows/Linux with the exact Go 1.27.5 security patch and Python 3.10/3.13. CI verifies modules with normal checksums and scans production and test dependency graphs with pinned govulncheck v1.11.0 on both operating systems. The compiled runtime must contain no third-party Go modules.
+Malformed command shapes are rejected before opening local state. Errors are printed to stderr; verification can also emit a structured non-passing result to stdout. When verification does not pass, stderr names the reason, such as `timeout`, `output_limit` or `assertion_failed`. Ctrl+C and SIGTERM stop the sample and record the run as cancelled. CI runs uncached Go tests (including a compiled executable smoke test), LF-normalized formatting, vet, Python sample tests and builds on Windows/Linux with the exact Go 1.27.5 security patch and Python 3.10/3.13. CI verifies modules with normal checksums and scans production and test dependency graphs with pinned govulncheck v1.11.0 on both operating systems. The compiled runtime must contain no third-party Go modules.
 
 Review the export before publishing. Default state is under the OS user configuration directory, in `FiftyTwoLabs/Forge`. Set `FORGE_HOME` to use a separate private directory; never commit the resulting SQLite database.
 
@@ -45,7 +45,7 @@ Review the export before publishing. Default state is under the OS user configur
 
 The Go CLI validates a strict JSON service manifest, creates a known template, registers it in SQLite, and runs a fixed embedded Python fixture. SQLite is accessed through a bundled, fixed JSON subprocess bridge (no SQL or shell commands supplied by the manifest). The runner executes the trusted embedded sample only after its source files match the approved template hash. It does not run arbitrary repository code. Results and run lifecycle are durable; unknown, pending, skipped, failed, and errors are distinct from passing.
 
-The fixture tests the health endpoint and missing endpoint on loopback, then measures 20 requests with four clients. Metrics are synthetic, local measurements, not production benchmarks. Sample hash is a template fingerprint, not a Git commit. Sanitized exports omit service identity and paths and include an integrity digest, not an authenticated signature.
+The fixture tests the health endpoint and missing endpoint on loopback, then measures 20 requests with four clients. Metrics are synthetic, local measurements, not production benchmarks. Sample hash is a template fingerprint, not a Git commit. Sanitized exports omit service identity, paths and any text Forge did not write itself, refuse unfinished or contradictory records, and include an integrity digest, not an authenticated signature.
 
 ## Scope and limitations
 

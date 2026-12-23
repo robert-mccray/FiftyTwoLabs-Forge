@@ -8,10 +8,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/evidence"
+	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/execution"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/runner"
+	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/storage"
 )
 
 func TestReadOnlyDiagnosticsAndInvalidDispatch(t *testing.T) {
@@ -189,7 +193,7 @@ func TestGoldenPath(t *testing.T) {
 	if b := ok("status"); !bytes.Contains(b, []byte("unknown")) {
 		t.Fatal(string(b))
 	}
-	var r Run
+	var r evidence.Record
 	if err := json.Unmarshal(ok("verify", "--service", "sample-api"), &r); err != nil {
 		t.Fatal(err)
 	}
@@ -214,4 +218,58 @@ func TestGoldenPath(t *testing.T) {
 		t.Fatal(string(b))
 	}
 	bad("service", "show", "--name", "../escape")
+}
+
+// A stored record is not trusted: export redacts text Forge did not write and
+// refuses a record that contradicts itself.
+func TestExportDoesNotTrustStoredRecords(t *testing.T) {
+	t.Setenv("FORGE_HOME", t.TempDir())
+	root := filepath.Join(t.TempDir(), "sample")
+	ctx := context.Background()
+	for _, args := range [][]string{
+		{"project", "init", "--dir", root, "--name", "sample-api", "--owner", "sample-team"},
+		{"service", "register", "--manifest", filepath.Join(root, "forge.json")},
+	} {
+		if err := cli(ctx, args, &bytes.Buffer{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := storage.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	export := func(id string, change func(*evidence.Record)) (string, error) {
+		t.Helper()
+		record, err := evidence.Start(id, "sample-api", time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ignored evidence.Record
+		if err := s.Call(ctx, "start", record, &ignored); err != nil {
+			t.Fatal(err)
+		}
+		if change != nil {
+			record, err = record.Finish(execution.Result{State: "failed", Outcome: "error", Reason: "timeout"}, strings.Repeat("a", 64), time.Now().Add(time.Second))
+			if err != nil {
+				t.Fatal(err)
+			}
+			change(&record)
+			if err := s.Call(ctx, "finish", record, &ignored); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var out bytes.Buffer
+		err = cli(ctx, []string{"evidence", "export", "--id", id, "--sanitized"}, &out)
+		return out.String(), err
+	}
+	got, err := export(strings.Repeat("1", 32), func(r *evidence.Record) { r.Reason, r.Scope = "/home/someone/private", "private scope" })
+	if err != nil || strings.Contains(got, "private") || strings.Contains(got, "sample-api") {
+		t.Errorf("free text was exported: %v\n%s", err, got)
+	}
+	if got, err := export(strings.Repeat("2", 32), func(r *evidence.Record) { r.Outcome = "passed" }); err == nil || got != "" {
+		t.Errorf("contradictory record was exported:\n%s", got)
+	}
+	if got, err := export(strings.Repeat("3", 32), nil); err == nil || got != "" {
+		t.Errorf("unfinished record was exported:\n%s", got)
+	}
 }
