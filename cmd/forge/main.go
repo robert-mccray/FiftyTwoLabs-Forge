@@ -178,7 +178,7 @@ print(json.dumps({"sqlite": sqlite3.sqlite_version, "python": sys.version.split(
 		return err
 	}
 	d["forge"], d["os"], d["architecture"] = version, runtime.GOOS, runtime.GOARCH
-	d["schema"] = 1 // supported schema, not an inspection of an existing database
+	d["schema"] = storage.SchemaVersion // supported schema, not an inspection of an existing database
 	d["state_inspected"] = false
 	optional := map[string]bool{}
 	for _, tool := range []string{"git", "docker", "kind", "kubectl", "gitleaks", "trivy"} {

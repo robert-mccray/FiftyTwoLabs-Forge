@@ -107,7 +107,7 @@ func TestExecutableSmoke(t *testing.T) {
 		}
 	}
 	var diagnostic map[string]any
-	if err := json.Unmarshal(invoke(0, "doctor"), &diagnostic); err != nil || diagnostic["state_inspected"] != false || diagnostic["python"] == nil || diagnostic["sqlite"] == nil || diagnostic["schema"] != float64(1) {
+	if err := json.Unmarshal(invoke(0, "doctor"), &diagnostic); err != nil || diagnostic["state_inspected"] != false || diagnostic["python"] == nil || diagnostic["sqlite"] == nil || diagnostic["schema"] != float64(storage.SchemaVersion) {
 		t.Fatalf("invalid diagnostic: %v, %v", diagnostic, err)
 	}
 	for _, args := range [][]string{

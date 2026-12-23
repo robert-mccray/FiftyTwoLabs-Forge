@@ -14,6 +14,9 @@ import (
 //go:embed bridge.py
 var bridge string
 
+// SchemaVersion is the supported SQLite schema (not an inspected database).
+const SchemaVersion = 2
+
 type Store struct{ Path string }
 
 func Open() (Store, error) {
