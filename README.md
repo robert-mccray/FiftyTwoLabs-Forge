@@ -45,3 +45,11 @@ The fixture tests the health endpoint and missing endpoint on loopback, then mea
 - This is not a sandbox for hostile source, not an independent security audit, and not a claim of production readiness. Keep the state directory private.
 
 See [foundation notes](docs/v1-foundation.md) and the architecture docs. License selection and release review are pending.
+
+## Working with coding agents
+
+- [Shared engineering instructions](AGENTS.md) and [Claude instructions](CLAUDE.md)
+- [Project state](docs/PROJECT-STATE.md) and [engineering roadmap](docs/ROADMAP.md)
+- [Agent startup prompts](docs/runbooks/agent-startup.md)
+- [Parallel development runbook](docs/runbooks/parallel-development.md) and [handoff template](docs/handoffs/TEMPLATE.md)
+- [Contract versioning and test dependency decision](docs/decisions/0001-contract-versioning.md)
