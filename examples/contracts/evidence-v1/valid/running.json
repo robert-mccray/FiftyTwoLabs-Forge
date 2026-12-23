@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "forge.evidence/v1",
+  "id": "0123456789abcdef0123456789abcdef",
+  "service": "sample-api",
+  "adapter": "sample-http@1",
+  "started": "2026-01-02T03:04:05.000000001Z",
+  "state": "running",
+  "outcome": "pending",
+  "scope": "approved immutable sample; 20 loopback requests, 4 workers; no production or arbitrary repository testing"
+}

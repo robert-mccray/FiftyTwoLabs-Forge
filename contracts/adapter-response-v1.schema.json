@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/robert-mccray/FiftyTwoLabs-Forge/contracts/adapter-response-v1.schema.json",
+  "title": "Forge adapter response v1",
+  "description": "Adapter to Forge. Carries no free text; raw output is never part of the contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "adapter",
+    "outcome"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "forge.adapter-response/v1"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "adapter": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}@[1-9][0-9]{0,8}$"
+    },
+    "outcome": {
+      "enum": [
+        "passed",
+        "failed",
+        "skipped",
+        "error"
+      ]
+    },
+    "reasonCode": {
+      "enum": [
+        "assertion_failed",
+        "precondition_failed",
+        "adapter_error"
+      ]
+    },
+    "measurements": {
+      "description": "Measurements keyed by name. Finite, non-negative and bounded.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "unit": {
+            "enum": [
+              "count",
+              "ms",
+              "bytes",
+              "ratio",
+              "requests_per_second"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "measurements"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "passed"
+        },
+        "reasonCode": false
+      }
+    },
+    {
+      "required": [
+        "reasonCode"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "failed"
+        },
+        "reasonCode": {
+          "const": "assertion_failed"
+        }
+      }
+    },
+    {
+      "required": [
+        "reasonCode"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "skipped"
+        },
+        "reasonCode": {
+          "const": "precondition_failed"
+        },
+        "measurements": false
+      }
+    },
+    {
+      "required": [
+        "reasonCode"
+      ],
+      "properties": {
+        "outcome": {
+          "const": "error"
+        },
+        "reasonCode": {
+          "const": "adapter_error"
+        },
+        "measurements": false
+      }
+    }
+  ]
+}

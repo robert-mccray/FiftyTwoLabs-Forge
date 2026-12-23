@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "forge.adapter-response/v1",
+  "runId": "0123456789abcdef0123456789abcdef",
+  "adapter": "sample-http@1",
+  "outcome": "passed",
+  "measurements": {
+    "requests": {
+      "value": 20,
+      "unit": "count"
+    },
+    "p95_ms": {
+      "value": -1,
+      "unit": "ms"
+    },
+    "requests_per_second": {
+      "value": 950.5,
+      "unit": "requests_per_second"
+    }
+  }
+}
