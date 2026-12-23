@@ -283,3 +283,56 @@ Maintainer: post the claim, publish the branch, open the PR and arrange independ
 - Trial merge with PR #9 at `39beb0e`: no conflicts; `go vet` and `go test` passed on Linux.
 - Codex's CI change selects Go `1.23.x` explicitly, so a `go 1.23.0` line will not pin CI to that patch once PR #9 merges.
 - Status: ready for review. The dependency gates in Addendum 3 are all still open.
+
+---
+
+# Addendum 5 — validator added (2026-12-23)
+
+Earlier sections are unchanged; this one takes precedence.
+
+- Status: **validator added and all nine contract tests run in CI. One maintainer decision is open: the `govulncheck` result below.**
+- Tested commit: `1cfdfe96497547d69b39d788030bd8d02d7a4dbe`. Only this handoff changes after it.
+- Dependency: `github.com/google/jsonschema-go` v0.4.4, test-only. `go.sum` also lists `google/go-cmp` v0.7.0, which only the validator's own tests use.
+- `go.mod` now says `go 1.23.0`, as approved on issue #3. It has no `toolchain` or `replace` line.
+- The `contractschema` build tag is gone.
+
+## Gates
+
+| Gate | Result |
+|---|---|
+| Download with default `GOPROXY` and `GOSUMDB`; `go mod verify` | Passed: all modules verified |
+| `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...`, Go 1.23.12, Linux amd64 | Passed |
+| Hosted CI run 51319095874, Windows and Linux amd64, Go **1.23.0** | Passed; all nine contract tests ran on both |
+| `go version -m` on Linux and Windows `forge` builds | No `dep` lines: the validator is not in the binary |
+| Trial merge with PR #9 at `39beb0e`, Go 1.23.12, Linux | No conflicts; vet, Go tests and the Python fixture test passed |
+| `govulncheck ./...`, Go 1.23.12 | Passed: 0 reachable |
+| `govulncheck -test ./...`, Go 1.23.12 | **Exit 3: 3 reachable, all in the Go standard library** |
+| `govulncheck -test ./...`, Go 1.27.5 | Passed: exit 0 |
+
+govulncheck v1.11.0, database updated 2026-12-16 21:59 UTC. The database has no entries for `google/jsonschema-go` or `google/go-cmp`.
+
+## The three reachable advisories
+
+| Advisory | Package | First fixed in |
+|---|---|---|
+| GO-2025-4010 | `net/url` | Go 1.24.8 |
+| GO-2026-4601 | `net/url` | Go 1.25.8 |
+| GO-2026-6218 | `net/url` | Go 1.25.13 |
+
+- They are in Go 1.23's own `net/url`, which the validator calls when it resolves a schema's `$id`. No Go 1.23 release fixes them.
+- They are new with this change: the same scan of `main` at `ad4e43a` reports 0 reachable.
+- Only test code reaches them, and the only URLs it parses are in schemas committed to this repository or shipped with the validator.
+- Switching validator does not help: a minimal test using santhosh-tekuri/jsonschema v6.0.3 reports the same three on Go 1.23.12.
+
+The issue #3 condition is not to accept a dependency with known reachable vulnerabilities, so this needs an explicit maintainer decision. Recommended: accept these three as a test-only exception, and review it when the minimum Go version next changes.
+
+## For Codex and the integration owner
+
+- Until PR #9 merges, CI on this branch reads the version from `go.mod` and tests with Go 1.23.0. PR #9 selects the latest 1.23 patch, so merging it first is preferable.
+- The README line about no third-party Go dependencies needs a "test-only" qualification.
+- ADR 0001 still names santhosh-tekuri v6.0.3 as the candidate.
+
+## Not done
+
+- `govulncheck` was run on Linux only, and is not part of CI.
+- The validator's own test suite was not run.
