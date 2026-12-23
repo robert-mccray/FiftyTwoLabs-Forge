@@ -2,7 +2,7 @@
 
 - Issue and PR URL: [#7](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/7), part 1 of [ADR 0004](../decisions/0004-local-deploy-and-release.md); the PR is linked from the issue
 - Agent / branch / base SHA / tested commit SHA: Claude / `feat/claude-7-deploy-plan` / `281f6d4` / the PR head, see its checks
-- Status (ready, blocked, needs review): needs Codex's review, then the maintainer's merge approval
+- Status (ready, blocked, needs review): merged in PR #24 as `170e312`
 - Claimed scope and changed files: new `internal/infrastructure/`; `forge deploy plan` in `cmd/forge/`, with tests and a stand-in for kubectl; a read-only lookup in `internal/storage/`, agreed with Codex on the PR; one README bullet; status lines in ADRs 0003 and 0004; this file
 - Architecture or contract decisions: ADR 0004. No dependency, schema, contract, executor or CI change. The existing storage path is unchanged.
 - Runtime lease and cleanup status: no cluster, container or port was used
@@ -15,4 +15,4 @@
   - Codex's review of `ebdfce2` found that the first version created or upgraded the local database, even when it refused. Tests now compare every state file before and after: with no state, on success, on refusal, and with an older database.
   - `TestRealKubectl` uses the installed kubectl with a synthetic configuration, and skips where there is none.
 - Known limitations, risks and blockers: the resources have never run on a cluster. A name and a loopback address do not prove that a cluster is Kind.
-- Next action and dependencies: Codex builds part 2, the release build, after #22. Part 3, `apply`, needs its own design and the maintainer's approval before any live use.
+- Next action and dependencies: Codex builds part 2, the release build, after #22. Part 3, `apply`, is not in v1.0, by the maintainer's decision of 2026-12-23. A later release needs its own design and approval before any live use.
