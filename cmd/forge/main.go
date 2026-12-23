@@ -15,9 +15,12 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/catalog"
+	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/evidence"
+	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/execution"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/runner"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/scaffold"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/storage"
@@ -41,22 +44,6 @@ const usage = `Forge - local-first engineering platform
 FORGE_HOME overrides the private local SQLite state directory.
 `
 
-type Run struct {
-	Schema      string          `json:"schemaVersion"`
-	ID          string          `json:"id"`
-	Service     string          `json:"service"`
-	Adapter     string          `json:"adapter"`
-	Started     string          `json:"started"`
-	Finished    string          `json:"finished,omitempty"`
-	State       string          `json:"state"`
-	Outcome     string          `json:"outcome"`
-	Fingerprint string          `json:"template_sha256,omitempty"`
-	Scope       string          `json:"scope"`
-	Reason      string          `json:"reason,omitempty"`
-	Metrics     *runner.Metrics `json:"metrics,omitempty"`
-}
-
-func now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z07:00") }
 func runID() (string, error) {
 	var b [16]byte
 	_, err := rand.Read(b[:])
@@ -103,7 +90,7 @@ func usageError(err error) error {
 }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	code := runCLI(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
@@ -284,13 +271,13 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 	case "evidence":
 		switch args[1] {
 		case "list":
-			var runs []Run
+			var runs []evidence.Record
 			if err := s.Call(ctx, "runs", nil, &runs); err != nil {
 				return err
 			}
 			return output(w, runs)
 		case "show", "export":
-			var r *Run
+			var r *evidence.Record
 			if err := s.Call(ctx, "run", map[string]string{"id": v["id"]}, &r); err != nil {
 				return err
 			}
@@ -298,21 +285,21 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 				return errors.New("run not found")
 			}
 			if args[1] == "export" {
-				if r.State == "running" {
-					return errors.New("cannot export an unfinished run")
+				clean, err := r.Redact()
+				if err != nil {
+					return fmt.Errorf("cannot export run: %w", err)
 				}
-				r.Service = "redacted"
-				raw, err := json.Marshal(r)
+				raw, err := json.Marshal(clean)
 				if err != nil {
 					return err
 				}
-				return output(w, map[string]any{"evidence": r, "sha256": fmt.Sprintf("%x", sha256.Sum256(raw)), "digestScope": "sha256 of compact Go JSON evidence object; integrity only, not a signature"})
+				return output(w, map[string]any{"evidence": clean, "sha256": fmt.Sprintf("%x", sha256.Sum256(raw)), "digestScope": "sha256 of compact Go JSON evidence object; integrity only, not a signature"})
 			}
 			return output(w, r)
 		}
 	case "status":
 		var services []catalog.Service
-		var runs []Run
+		var runs []evidence.Record
 		if err := s.Call(ctx, "services", nil, &services); err != nil {
 			return err
 		}
@@ -368,56 +355,63 @@ func verify(ctx context.Context, s storage.Store, service catalog.Service, w io.
 	if err != nil {
 		return err
 	}
-	r := Run{Schema: "forge.evidence/v1", ID: id, Service: service.Name, Adapter: catalog.Adapter, Started: now(), State: "running", Outcome: "pending", Scope: "approved immutable sample; 20 loopback requests, 4 workers; no production or arbitrary repository testing"}
-	var ignored Run
-	if err := s.Call(ctx, "start", r, &ignored); err != nil {
+	started := time.Now()
+	record, err := evidence.Start(id, service.Name, started)
+	if err != nil {
 		return err
 	}
-	// A changed manifest is not silently accepted after registration.
-	current, checkErr := catalog.Read(filepath.Join(service.Root, "forge.json"))
-	if checkErr == nil && (current.Name != service.Name || current.Owner != service.Owner || current.Root != service.Root) {
-		checkErr = errors.New("registered manifest changed")
-	}
-	if checkErr == nil {
-		r.Fingerprint, checkErr = scaffold.Fingerprint(service.Root)
-	}
-	if checkErr != nil {
-		r.State = "failed"
-		r.Outcome = "skipped"
-		r.Reason = "sample or manifest differs from approved registration"
-	} else {
-		m, err := runner.Verify(ctx, scaffold.Source("app.py"), scaffold.Source("test_app.py"))
-		switch {
-		case err == nil:
-			r.State = "succeeded"
-			r.Outcome = "passed"
-			r.Metrics = &m
-		case errors.Is(err, context.Canceled):
-			r.State = "cancelled"
-			r.Outcome = "error"
-			r.Reason = "cancelled"
-		case errors.Is(err, runner.ErrAssertion):
-			r.State = "failed"
-			r.Outcome = "failed"
-			r.Reason = "fixture assertion failed"
-		default:
-			r.State = "failed"
-			r.Outcome = "error"
-			r.Reason = "adapter runtime or contract failure"
-		}
-	}
-	r.Finished = now()
-	// Persist the terminal result even when the caller cancelled verification.
-	persist, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	if err := s.Call(persist, "finish", r, &ignored); err != nil {
-		return fmt.Errorf("terminal evidence persistence failed for %s: %w", r.ID, err)
-	}
-	if err := output(w, r); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if r.Outcome != "passed" {
-		return errors.New("verification did not pass")
+	// Cancelling must not interrupt a storage call: a committed start would then
+	// have no terminal result.
+	persist := func(op string, r evidence.Record) error {
+		bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		defer cancel()
+		var ignored evidence.Record
+		return s.Call(bounded, op, r, &ignored)
+	}
+	if err := persist("start", record); err != nil {
+		return err
+	}
+	fingerprint, result := runSample(ctx, id, service)
+	// Elapsed time is monotonic, so a clock change cannot put the finish before the start.
+	record, err = record.Finish(result, fingerprint, started.Add(time.Since(started)))
+	if err != nil {
+		return fmt.Errorf("terminal evidence is invalid for %s: %w", id, err)
+	}
+	if err := persist("finish", record); err != nil {
+		return fmt.Errorf("terminal evidence persistence failed for %s: %w", id, err)
+	}
+	if err := output(w, record); err != nil {
+		return err
+	}
+	if record.Outcome != "passed" {
+		return fmt.Errorf("verification did not pass: %s", result.Reason)
 	}
 	return nil
+}
+
+// runSample checks that the project still matches its registration, then runs
+// the approved sample. It never runs the project's own files.
+func runSample(ctx context.Context, id string, service catalog.Service) (string, execution.Result) {
+	skipped := execution.Result{State: "failed", Outcome: "skipped", Reason: "precondition_failed"}
+	current, err := catalog.Read(filepath.Join(service.Root, "forge.json"))
+	if err != nil || current.Name != service.Name || current.Owner != service.Owner || current.Root != service.Root {
+		return "", skipped
+	}
+	fingerprint, err := scaffold.Fingerprint(service.Root)
+	if err != nil {
+		return "", skipped
+	}
+	result, err := execution.Run(ctx, execution.Input{
+		RunID:   id,
+		Adapter: catalog.Adapter,
+		Source:  execution.Source{Kind: "template-sha256", Value: fingerprint},
+		Files:   map[string][]byte{"app.py": scaffold.Source("app.py"), "test_app.py": scaffold.Source("test_app.py")},
+	})
+	if err != nil { // policy refused it, so nothing ran
+		result = execution.Result{State: "failed", Outcome: "error", Reason: "internal_error"}
+	}
+	return fingerprint, result
 }

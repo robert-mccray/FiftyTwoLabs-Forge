@@ -91,26 +91,38 @@ type edgeCase struct {
 	Reason string
 }
 
-// Each case makes one change to a valid fixture and must be rejected.
-func TestEdgeCasesAreRejected(t *testing.T) {
+func edgeCases(t *testing.T) []edgeCase {
+	t.Helper()
 	var cases []edgeCase
 	if err := json.Unmarshal(readFile(t, filepath.Join("testdata", "edge-cases.json")), &cases); err != nil || len(cases) == 0 {
 		t.Fatalf("%d edge cases: %v", len(cases), err)
 	}
-	for _, c := range cases {
-		value := object(t, readFile(t, filepath.Join(fixtureDir, c.Schema, "valid", c.Base+".json")))
-		target, last := value, len(c.Path)-1
-		for _, key := range c.Path[:last] {
-			target = target[key].(map[string]any)
+	return cases
+}
+
+// apply makes the case's one change to its valid fixture.
+func (c edgeCase) apply(t *testing.T) map[string]any {
+	t.Helper()
+	value := object(t, readFile(t, filepath.Join(fixtureDir, c.Schema, "valid", c.Base+".json")))
+	target, last := value, len(c.Path)-1
+	for _, key := range c.Path[:last] {
+		target = target[key].(map[string]any)
+	}
+	if c.Remove {
+		if _, exists := target[c.Path[last]]; !exists {
+			t.Errorf("%s/%s: %v does not exist", c.Schema, c.Base, c.Path)
 		}
-		if c.Remove {
-			if _, exists := target[c.Path[last]]; !exists {
-				t.Errorf("%s/%s: %v does not exist", c.Schema, c.Base, c.Path)
-			}
-			delete(target, c.Path[last])
-		} else {
-			target[c.Path[last]] = c.Set
-		}
+		delete(target, c.Path[last])
+	} else {
+		target[c.Path[last]] = c.Set
+	}
+	return value
+}
+
+// Every edge case must be rejected.
+func TestEdgeCasesAreRejected(t *testing.T) {
+	for _, c := range edgeCases(t) {
+		value := c.apply(t)
 		schema := compile(t, readFile(t, filepath.Join(schemaDir, c.Schema+".schema.json")), nil)
 		if schema.Validate(value) == nil {
 			t.Errorf("%s/%s accepted %v: %s", c.Schema, c.Base, c.Path, c.Reason)
