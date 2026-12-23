@@ -1,6 +1,6 @@
 # ADR 0004: Local deployment plan and release artifacts
 
-Status: **proposed**, 2026-12-23. For issue #7. Not approved, and nothing here is implemented.
+Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is implemented in a later pull request. Parts 2 and 3 are not.
 
 ## Problem
 
@@ -27,8 +27,10 @@ The command changes nothing and never contacts a cluster. It prints a plan as JS
   - the server is `https` on a loopback IP address
   - certificate checks are on, and there is no proxy
   - the user has no command or plugin that supplies credentials
+  - the entries hold nothing else that Kind does not write, so an unknown setting is refused too
 - **Resources.** A fixed list from a template inside Forge: one namespace, one Deployment and one ClusterIP Service. The pod runs as a non-root user with a read-only root file system, no added privileges, no host mounts, no service account token, and CPU and memory limits. The image is local only and is never pulled.
-- **Plan ID.** The SHA-256 of the plan's exact bytes: the target, server address, template digest, resources and expiry time. Any change gives another ID.
+- **Names.** A service ID over 57 characters, or one that ends in a hyphen, is refused, because Kubernetes would not accept the names.
+- **Plan ID.** The SHA-256 of the plan's compact JSON: the target, server address, template digest, resources and expiry time. Any change gives another ID.
 
 Plans are not stored yet. Storing them and recording approval belong to part 3, because only `apply` uses them.
 

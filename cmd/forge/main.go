@@ -21,6 +21,7 @@ import (
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/catalog"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/evidence"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/execution"
+	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/infrastructure"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/lease"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/runner"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/scaffold"
@@ -37,6 +38,7 @@ const usage = `Forge - local-first engineering platform
   forge service list
   forge service show --name ID
   forge verify --service ID
+  forge deploy plan --service ID --environment local
   forge evidence list
   forge evidence show --id RUN
   forge evidence export --id RUN --sanitized
@@ -118,6 +120,11 @@ func parseStateCommand(args []string) (map[string]string, error) {
 		flags = args[1:]
 	case "verify":
 		names, flags = []string{"service"}, args[1:]
+	case "deploy":
+		if len(args) < 2 || args[1] != "plan" {
+			return nil, errors.New("only deploy plan is available")
+		}
+		names, flags = []string{"service", "environment"}, args[2:]
 	case "service", "evidence":
 		if len(args) < 2 {
 			return nil, errors.New("missing subcommand; run forge help")
@@ -161,6 +168,9 @@ func parseStateCommand(args []string) (map[string]string, error) {
 		if id, exists := v[field]; exists && !catalog.ValidID(id) {
 			return nil, errors.New("invalid service ID")
 		}
+	}
+	if environment, exists := v["environment"]; exists && environment != "local" {
+		return nil, errors.New("only the local environment is supported")
 	}
 	if args[0] == "evidence" && args[1] == "recover" && !lease.ValidID(v["id"]) {
 		return nil, errors.New("invalid run ID")
@@ -273,6 +283,12 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 			return err
 		}
 		return verify(ctx, s, service, w)
+	case "deploy":
+		service, err := getService(ctx, s, v["service"])
+		if err != nil {
+			return err
+		}
+		return deployPlan(ctx, service, w)
 	case "evidence":
 		switch args[1] {
 		case "list":
@@ -438,6 +454,27 @@ func runSample(ctx context.Context, id, fingerprint string) execution.Result {
 		return execution.Result{State: "failed", Outcome: "error", Reason: "internal_error"}
 	}
 	return result
+}
+
+// deployPlan prints what a deployment would create. It changes nothing.
+func deployPlan(ctx context.Context, service catalog.Service, w io.Writer) error {
+	fingerprint := approvedFingerprint(service)
+	if fingerprint == "" {
+		return errors.New("project no longer matches its registration or the approved template")
+	}
+	target, err := infrastructure.ReadTarget(ctx)
+	if err != nil {
+		return err
+	}
+	plan, err := infrastructure.NewPlan(service.Name, fingerprint, target, time.Now())
+	if err != nil {
+		return err
+	}
+	id, err := plan.ID()
+	if err != nil {
+		return err
+	}
+	return output(w, map[string]any{"id": id, "plan": plan, "applied": false})
 }
 
 // recoverRun closes a run whose owner is gone. Holding the lease proves that,
