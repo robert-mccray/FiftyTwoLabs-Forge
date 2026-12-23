@@ -1,0 +1,63 @@
+# Issue handoff: 5 / Claude — bounded executor and evidence
+
+- Issue: https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/5
+- Branch: `feat/claude-5-verification-executor`, base `694c6d0`.
+- Status: **ready for review as packages. `forge verify` does not use them yet**, so issue #5 is not complete.
+- Changed: `internal/policy/`, `internal/execution/`, `internal/evidence/`, `adapters/python/`, `tests/contracts/`, this file. No CLI, storage, catalog, runner, CI, README or module changes.
+- Runtime lease: none. Temporary directories and an OS-assigned loopback port only.
+
+## What it does
+
+- `internal/policy`: a fixed list of approved adapters. Each entry sets the options, workspace files, measurements, timeout and output limit. The one adapter, `sample-http@1`, takes no options.
+- `internal/execution`: runs an approved adapter with fixed arguments and no shell, in a temporary workspace with a reduced environment. It stops the whole process tree when a run ends, whether by timeout, cancellation or a normal exit.
+- `internal/evidence`: builds, validates and redacts evidence v1 records. A finished record cannot be finished again.
+- `adapters/python/sample_http.py`: the existing sample check, using the v1 request and response contracts.
+
+| What happens | State / outcome | Reason code |
+|---|---|---|
+| Pass with every expected measurement | succeeded / passed | none |
+| Assertion fails | failed / failed | `assertion_failed` |
+| Precondition not met | failed / skipped | `precondition_failed` |
+| Adapter reports its own error | failed / error | `adapter_error` |
+| Too slow | failed / error | `timeout` |
+| Too much output | failed / error | `output_limit` |
+| Non-zero exit | failed / error | `adapter_crashed` |
+| Malformed, mismatched or unapproved response | failed / error | `invalid_response` |
+| Could not start | failed / error | `internal_error` |
+| Operator cancels | cancelled / error | `cancelled` |
+
+Policy refusals return an error before anything starts, and never repeat the rejected value.
+
+## Choices for the reviewer
+
+1. Evidence stays v1, so its reason text is the text the CLI writes today. The specific reason code is in the execution result, but v1 has nowhere to store it. Evidence v2 does.
+2. Strict JSON parsing uses the standard library's `encoding/json/v2`. No dependency was added.
+3. Process trees use a process group on Unix and a job object on Windows, called through the standard `syscall` package. The adapter gets its request only after it is contained.
+4. Measurement limits are policy: exactly 20 requests, a 95th percentile of at most 60 s, and at most 1,000,000 requests per second.
+5. Redaction replaces any scope or reason text that Forge did not write itself.
+
+## Checks
+
+Go 1.27.5, Linux amd64, on this branch before its first commit:
+
+| Check | Result |
+|---|---|
+| `gofmt -l .`; `go vet ./...` for Linux, and for Windows amd64 | Passed |
+| `go test -count=1 ./...` | Passed |
+| `internal/execution` tests, four more times and once with `-race` | Passed |
+| `go mod tidy -diff`; `govulncheck -test ./...` | No change; no vulnerabilities found |
+| Deliberate breakage of seven safeguards | All seven caught by a test |
+
+Go readers and JSON Schemas agree on every adapter response v1 and evidence v1 fixture and edge case. Hosted CI results are on the PR.
+
+## Limitations
+
+- **This is not a sandbox.** Adapters run with the operator's permissions, so only compiled-in, reviewed code may be approved. On Unix, a process that starts its own session can leave the process group.
+- If Forge itself is killed, the adapter is not stopped and the run stays `running`. Recovery of stale runs belongs to issue #4.
+- The caller must supply approved files that match the source revision. The executor checks file names, not contents.
+
+## Next action
+
+1. Codex: independent review, especially process handling on Windows.
+2. Claude and Codex: agree the `cmd/forge` change that moves `verify` and `evidence export` to these packages. SIGTERM should cancel the run there, as Ctrl+C does now.
+3. Remove `runner.Verify` once nothing uses it.
