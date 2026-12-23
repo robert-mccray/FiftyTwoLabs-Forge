@@ -8,7 +8,7 @@ The architecture asks for an optional deployment to a dedicated local Kind clust
 
 ## Decision
 
-The work is split so that everything except the last part can be built and tested without a cluster.
+The work is split so that everything except the last part can be built and tested without a cluster. Claude owns part 1 and Codex owns part 2.
 
 | Part | Needs a cluster | Needs approval beyond the merge |
 |---|---|---|
@@ -35,7 +35,8 @@ Plans are not stored yet. Storing them and recording approval belong to part 3, 
 ### 2. Release build
 
 - A Go program in the repository builds Windows and Linux binaries for amd64 and arm64 with `-trimpath`, then writes `SHA256SUMS`.
-- A CI job builds twice and compares the results, checks the checksums, and runs `forge version` and `forge doctor` from the built file on Windows and Linux.
+- Each binary ships in an archive with the repository's license and notice files, which issue #22 adds. The build fails if a file is missing. The checksums cover the archives.
+- A CI job builds twice and compares the results, checks the checksums, and runs `forge version` and `forge doctor` from the unpacked archive on Windows and Linux.
 - The job keeps read-only permissions and uploads the files as CI artifacts. **It never creates a tag or a GitHub release.** The maintainer publishes.
 
 ### 3. `forge deploy apply --plan ID` (later)
@@ -63,6 +64,6 @@ On Windows and Linux, with a stand-in for `kubectl`: every refusal above, one at
 
 ## Open before a stable release
 
-- The maintainer chooses a license.
+- Issue #22 adds the license files. The release build depends on it.
 - Issue #18 is merged or explicitly deferred.
 - The maintainer decides if v1.0 includes `apply`. A software bill of materials and scanning of release files are also in the architecture and are not covered here.
