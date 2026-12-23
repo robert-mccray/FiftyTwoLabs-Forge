@@ -273,3 +273,13 @@ Until then, hosted CI does not evaluate the schemas. Running `go mod tidy` earli
 ## Next action
 
 Maintainer: post the claim, publish the branch, open the PR and arrange independent review. Then complete the dependency gates.
+
+---
+
+# Addendum 4 — published (2026-12-23)
+
+- Claim: https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/3#issuecomment-7989741362. PR: https://github.com/robert-mccray/FiftyTwoLabs-Forge/pull/10. This replaces the "not done from this session" note in Addendum 3.
+- Hosted CI run 51314077328 on `8baa9b7` passed on Windows and Linux, both with Go 1.23.12. The four standard-library contract tests ran on both. The five tagged schema tests do not run in CI.
+- Trial merge with PR #9 at `39beb0e`: no conflicts; `go vet` and `go test` passed on Linux.
+- Codex's CI change selects Go `1.23.x` explicitly, so a `go 1.23.0` line will not pin CI to that patch once PR #9 merges.
+- Status: ready for review. The dependency gates in Addendum 3 are all still open.
