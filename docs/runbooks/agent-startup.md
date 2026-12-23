@@ -1,5 +1,7 @@
 # Agent startup
 
+For new sessions use the [copyable startup prompts](../AGENT-STARTUP-PROMPTS.md) and [parallel development](parallel-development.md). Check current GitHub issue/PR status before claiming work. The issue #2 and #3 sections below document the historical initial assignments, not a directive to reopen completed work.
+
 Open your own task worktree after fetching the current main branch. Do not work in the integration checkout or another agent's checkout. Read AGENTS.md, docs/PROJECT-STATE.md, docs/ROADMAP.md, docs/runbooks/parallel-development.md and your issue before editing.
 
 ## Codex / issue #2
