@@ -4,21 +4,72 @@ on:
   pull_request:
 permissions:
   contents: read
+env:
+  GOTOOLCHAIN: local
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-2022]
+        python: ['3.10', '3.13']
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          go-version-file: go.mod
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.5'
           cache: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: '3.13'
+          python-version: ${{ matrix.python }}
+      - name: Check Go formatting (LF-normalized)
+        shell: python
+        run: |
+          import pathlib
+          import subprocess
+          files = subprocess.check_output(["git", "ls-files", "-z", "*.go"]).decode().split("\0")
+          bad = []
+          for name in filter(None, files):
+              source = pathlib.Path(name).read_bytes().replace(b"\r\n", b"\n")
+              formatted = subprocess.check_output(["gofmt"], input=source)
+              if source != formatted:
+                  bad.append(name)
+          if bad:
+              raise SystemExit("gofmt required: " + ", ".join(bad))
+      - name: Verify toolchain and module download settings
+        shell: python
+        run: |
+          import subprocess
+          version = subprocess.check_output(["go", "version"], text=True).split()
+          if version[2] != "go1.27.5":
+              raise SystemExit("unexpected toolchain: " + " ".join(version))
+          print(" ".join(version))
+          values = subprocess.check_output(["go", "env", "GOPROXY", "GOSUMDB", "GONOSUMDB", "GOPRIVATE", "GONOPROXY"], text=True).splitlines()
+          if values != ["https://proxy.golang.org,direct", "sum.golang.org", "", "", ""]:
+              raise SystemExit("unexpected module verification settings")
+      - run: go mod download
+      - run: go mod verify
+      - run: go mod tidy -diff
       - run: go vet ./...
-      - run: go test -v ./...
-      - run: go build ./cmd/forge
+      - run: go test -count=1 -v ./...
+      - run: python -B -m unittest discover -s internal/scaffold/sample -v
+      - name: Build Forge
+        run: go build -o forge-ci-bin ./cmd/forge
+      - name: Verify production binary excludes external Go module dependencies
+        shell: python
+        run: |
+          import subprocess
+          metadata = subprocess.check_output(["go", "version", "-m", "forge-ci-bin"], text=True)
+          print(metadata)
+          if any(line.lstrip().startswith("dep\t") for line in metadata.splitlines()):
+              raise SystemExit("unexpected runtime Go module dependency")
+      - name: Scan production Go dependency graph
+        if: matrix.python == '3.13'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Scan Go production and test dependency graph
+        if: matrix.python == '3.13'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -test ./...

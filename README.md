@@ -6,7 +6,7 @@ Forge is a local-first internal developer platform for repeatable engineering wo
 
 ## Quickstart
 
-Requirements: Go 1.23+ and Python 3.10+ with its standard SQLite library. No cloud account, paid infrastructure, Docker or Kubernetes is needed for the sample. Use a trusted local environment. Build on Windows or Linux:
+Requirements: Go 1.27.5+ and Python 3.10+ with its standard SQLite library. No cloud account, paid infrastructure, Docker or Kubernetes is needed for the sample. Use a trusted local environment. Build on Windows or Linux:
 
 ```sh
 go build -o forge ./cmd/forge
@@ -27,6 +27,18 @@ On Windows PowerShell build with `go build -o forge.exe ./cmd/forge` and use `./
 ./forge evidence export --id RUN_ID --sanitized
 ```
 
+### CLI diagnostics and exit codes
+
+Run `forge help`, `forge --help`, or `forge -h` for the command list. `forge version` and help do not require Python or local state. `forge doctor` checks the Python 3.10+ interpreter and SQLite library, reports optional tool presence and the supported state schema, and does not create, open, migrate, or validate a Forge database (`state_inspected: false`). Optional tools are not required for the sample.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Command succeeded |
+| 1 | Operational failure, failed verification, or missing required prerequisite |
+| 2 | Invalid command or arguments |
+
+Malformed command shapes are rejected before opening local state. Errors are printed to stderr; verification can also emit a structured non-passing result to stdout. CI runs uncached Go tests (including a compiled executable smoke test), LF-normalized formatting, vet, Python sample tests and builds on Windows/Linux with the exact Go 1.27.5 security patch and Python 3.10/3.13. CI verifies modules with normal checksums and scans production and test dependency graphs with pinned govulncheck v1.11.0 on both operating systems. The compiled runtime must contain no third-party Go modules.
+
 Review the export before publishing. Default state is under the OS user configuration directory, in `FiftyTwoLabs/Forge`. Set `FORGE_HOME` to use a separate private directory; never commit the resulting SQLite database.
 
 ## Architecture
@@ -39,7 +51,7 @@ The fixture tests the health endpoint and missing endpoint on loopback, then mea
 
 - Single local operator; no API, portal, remotely submitted jobs or multi-tenant identity.
 - Sample template only. Project edits deliberately block the bundled verifier; approved extensible adapters remain future work.
-- Python is required for SQLite and verification. A native Go SQLite driver can be evaluated later; no third-party Go dependencies in this iteration.
+- Python is required for SQLite and verification. A native Go SQLite driver can be evaluated later; no third-party Go runtime dependencies. The coordinated versioned-contract suite uses github.com/google/jsonschema-go v0.4.4 only in tests (issue #3).
 - Run history lists the latest 1,000 runs; interrupted hard-killed runs remain pending until a future recovery feature. Freshness is 24 hours.
 - Container instructions are examples; Kubernetes plan/apply, scanners, SBOM, monitoring, complete evidence contracts and release artifacts are pending. No cloud operations are implemented.
 - This is not a sandbox for hostile source, not an independent security audit, and not a claim of production readiness. Keep the state directory private.

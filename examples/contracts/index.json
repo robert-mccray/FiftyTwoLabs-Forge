@@ -1,0 +1,517 @@
+[
+  {
+    "file": "service-v1/valid/sample.json",
+    "schema": "service-v1",
+    "valid": true
+  },
+  {
+    "file": "service-v1/invalid/unknown-schema-version.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "schemaVersion is not forge.service/v1"
+  },
+  {
+    "file": "service-v1/invalid/missing-owner.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "owner is required"
+  },
+  {
+    "file": "service-v1/invalid/command-field.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "manifests cannot supply commands or other extra fields"
+  },
+  {
+    "file": "service-v1/invalid/name-path-traversal.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "name must be a plain identifier"
+  },
+  {
+    "file": "service-v1/invalid/name-too-long.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "name is limited to 63 characters"
+  },
+  {
+    "file": "service-v1/invalid/unapproved-adapter.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "adapter is not on the allowlist"
+  },
+  {
+    "file": "service-v1/invalid/duplicate-adapter.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "exactly one adapter entry is allowed"
+  },
+  {
+    "file": "service-v1/invalid/production-environment.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "only the local environment is allowed"
+  },
+  {
+    "file": "service-v1/invalid/unapproved-template.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "template is not approved"
+  },
+  {
+    "file": "service-v1/invalid/architecture-example.json",
+    "schema": "service-v1",
+    "valid": false,
+    "reason": "the proposed architecture example is not a v1 manifest"
+  },
+  {
+    "file": "adapter-request-v1/valid/sample-verify.json",
+    "schema": "adapter-request-v1",
+    "valid": true
+  },
+  {
+    "file": "adapter-request-v1/valid/git-commit-empty-configuration.json",
+    "schema": "adapter-request-v1",
+    "valid": true
+  },
+  {
+    "file": "adapter-request-v1/invalid/unknown-schema-version.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "schemaVersion is not forge.adapter-request/v1"
+  },
+  {
+    "file": "adapter-request-v1/invalid/missing-run-id.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "runId is required to correlate the response"
+  },
+  {
+    "file": "adapter-request-v1/invalid/missing-source-revision.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "sourceRevision is required"
+  },
+  {
+    "file": "adapter-request-v1/invalid/command-field.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "requests cannot carry a command"
+  },
+  {
+    "file": "adapter-request-v1/invalid/unversioned-adapter.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "adapter needs an @version suffix"
+  },
+  {
+    "file": "adapter-request-v1/invalid/unknown-operation.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "verify is the only operation"
+  },
+  {
+    "file": "adapter-request-v1/invalid/timeout-too-long.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "timeoutMs is limited to 300000"
+  },
+  {
+    "file": "adapter-request-v1/invalid/output-limit-too-large.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "maxOutputBytes is limited to 1048576"
+  },
+  {
+    "file": "adapter-request-v1/invalid/configuration-nested.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "configuration values must be scalars"
+  },
+  {
+    "file": "adapter-request-v1/invalid/configuration-shell-text.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "configuration strings must be plain tokens"
+  },
+  {
+    "file": "adapter-request-v1/invalid/configuration-path.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "configuration strings cannot be paths"
+  },
+  {
+    "file": "adapter-request-v1/invalid/commit-wrong-length.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "a git-commit value needs 40 or 64 hex digits"
+  },
+  {
+    "file": "adapter-request-v1/invalid/no-expected-measurements.json",
+    "schema": "adapter-request-v1",
+    "valid": false,
+    "reason": "at least one measurement must be expected"
+  },
+  {
+    "file": "adapter-response-v1/valid/passed.json",
+    "schema": "adapter-response-v1",
+    "valid": true
+  },
+  {
+    "file": "adapter-response-v1/valid/failed.json",
+    "schema": "adapter-response-v1",
+    "valid": true
+  },
+  {
+    "file": "adapter-response-v1/valid/failed-with-measurements.json",
+    "schema": "adapter-response-v1",
+    "valid": true
+  },
+  {
+    "file": "adapter-response-v1/valid/skipped.json",
+    "schema": "adapter-response-v1",
+    "valid": true
+  },
+  {
+    "file": "adapter-response-v1/valid/error.json",
+    "schema": "adapter-response-v1",
+    "valid": true
+  },
+  {
+    "file": "adapter-response-v1/invalid/unknown-schema-version.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "schemaVersion is not forge.adapter-response/v1"
+  },
+  {
+    "file": "adapter-response-v1/invalid/missing-run-id.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "runId is required to correlate with the request"
+  },
+  {
+    "file": "adapter-response-v1/invalid/passed-without-measurements.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "no data must not count as passed"
+  },
+  {
+    "file": "adapter-response-v1/invalid/passed-empty-measurements.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "no data must not count as passed"
+  },
+  {
+    "file": "adapter-response-v1/invalid/passed-with-reason.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "a passed response has no reason"
+  },
+  {
+    "file": "adapter-response-v1/invalid/failed-without-reason.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "a failed response needs a reason"
+  },
+  {
+    "file": "adapter-response-v1/invalid/skipped-with-measurements.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "a skipped check measured nothing"
+  },
+  {
+    "file": "adapter-response-v1/invalid/adapter-claims-timeout.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "only Forge reports timeouts"
+  },
+  {
+    "file": "adapter-response-v1/invalid/adapter-claims-pending.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "pending is not a final outcome"
+  },
+  {
+    "file": "adapter-response-v1/invalid/raw-output.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "raw output is not part of the contract"
+  },
+  {
+    "file": "adapter-response-v1/invalid/unknown-unit.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "unit is not in the allowed set"
+  },
+  {
+    "file": "adapter-response-v1/invalid/value-out-of-range.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "values are limited to 1e12"
+  },
+  {
+    "file": "adapter-response-v1/invalid/negative-value.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "values cannot be negative"
+  },
+  {
+    "file": "adapter-response-v1/invalid/wrong-case-measurement.json",
+    "schema": "adapter-response-v1",
+    "valid": false,
+    "reason": "measurement names are lower case"
+  },
+  {
+    "file": "evidence-v1/valid/running.json",
+    "schema": "evidence-v1",
+    "valid": true
+  },
+  {
+    "file": "evidence-v1/valid/passed.json",
+    "schema": "evidence-v1",
+    "valid": true
+  },
+  {
+    "file": "evidence-v1/valid/failed.json",
+    "schema": "evidence-v1",
+    "valid": true
+  },
+  {
+    "file": "evidence-v1/valid/skipped.json",
+    "schema": "evidence-v1",
+    "valid": true
+  },
+  {
+    "file": "evidence-v1/valid/error.json",
+    "schema": "evidence-v1",
+    "valid": true
+  },
+  {
+    "file": "evidence-v1/valid/cancelled.json",
+    "schema": "evidence-v1",
+    "valid": true
+  },
+  {
+    "file": "evidence-v1/valid/passed-redacted.json",
+    "schema": "evidence-v1",
+    "valid": true
+  },
+  {
+    "file": "evidence-v1/invalid/pair-succeeded-unknown-outcome.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "outcome is not a known value"
+  },
+  {
+    "file": "evidence-v1/invalid/pair-failed-passed.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "a failed run cannot have passed"
+  },
+  {
+    "file": "evidence-v1/invalid/pair-succeeded-failed.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "an assertion failure is failed/failed"
+  },
+  {
+    "file": "evidence-v1/invalid/pair-succeeded-skipped.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "a skipped run did not succeed"
+  },
+  {
+    "file": "evidence-v1/invalid/pair-running-passed.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "a running run has no result"
+  },
+  {
+    "file": "evidence-v1/invalid/pair-cancelled-skipped.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "a cancelled run is cancelled/error"
+  },
+  {
+    "file": "evidence-v1/invalid/passed-without-metrics.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "no data must not count as passed"
+  },
+  {
+    "file": "evidence-v1/invalid/passed-without-finish.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "a finished run needs a finish time"
+  },
+  {
+    "file": "evidence-v1/invalid/failed-without-reason.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "a failed run needs a reason"
+  },
+  {
+    "file": "evidence-v1/invalid/skipped-with-metrics.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "a skipped run measured nothing"
+  },
+  {
+    "file": "evidence-v1/invalid/v2-field.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "job IDs belong to v2"
+  },
+  {
+    "file": "evidence-v1/invalid/short-id.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "id must be 32 hex digits"
+  },
+  {
+    "file": "evidence-v1/invalid/local-time.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "timestamps must be UTC"
+  },
+  {
+    "file": "evidence-v1/invalid/zero-latency.json",
+    "schema": "evidence-v1",
+    "valid": false,
+    "reason": "latency must be above zero"
+  },
+  {
+    "file": "evidence-v2/valid/running.json",
+    "schema": "evidence-v2",
+    "valid": true
+  },
+  {
+    "file": "evidence-v2/valid/passed.json",
+    "schema": "evidence-v2",
+    "valid": true
+  },
+  {
+    "file": "evidence-v2/valid/failed.json",
+    "schema": "evidence-v2",
+    "valid": true
+  },
+  {
+    "file": "evidence-v2/valid/skipped.json",
+    "schema": "evidence-v2",
+    "valid": true
+  },
+  {
+    "file": "evidence-v2/valid/error-timeout.json",
+    "schema": "evidence-v2",
+    "valid": true
+  },
+  {
+    "file": "evidence-v2/valid/cancelled.json",
+    "schema": "evidence-v2",
+    "valid": true
+  },
+  {
+    "file": "evidence-v2/invalid/pair-succeeded-unknown-outcome.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "outcome is not a known value"
+  },
+  {
+    "file": "evidence-v2/invalid/pair-failed-passed.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "a failed run cannot have passed"
+  },
+  {
+    "file": "evidence-v2/invalid/pair-succeeded-failed.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "an assertion failure is failed/failed"
+  },
+  {
+    "file": "evidence-v2/invalid/pair-succeeded-skipped.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "a skipped run did not succeed"
+  },
+  {
+    "file": "evidence-v2/invalid/pair-running-passed.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "a running run has no result"
+  },
+  {
+    "file": "evidence-v2/invalid/pair-cancelled-skipped.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "a cancelled run is cancelled/error"
+  },
+  {
+    "file": "evidence-v2/invalid/missing-job-id.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "jobId is required"
+  },
+  {
+    "file": "evidence-v2/invalid/missing-limitations.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "limitations are required"
+  },
+  {
+    "file": "evidence-v2/invalid/passed-without-source.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "a passed run must name what was verified"
+  },
+  {
+    "file": "evidence-v2/invalid/passed-without-measurements.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "no data must not count as passed"
+  },
+  {
+    "file": "evidence-v2/invalid/production-mode.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "synthetic is the only test mode"
+  },
+  {
+    "file": "evidence-v2/invalid/timeout-reported-as-skipped.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "a timeout is an error, not a skip"
+  },
+  {
+    "file": "evidence-v2/invalid/artifact-path.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "artifact names are labels, not paths"
+  },
+  {
+    "file": "evidence-v2/invalid/artifact-without-digest.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "artifacts need a digest"
+  },
+  {
+    "file": "evidence-v2/invalid/free-text-reason.json",
+    "schema": "evidence-v2",
+    "valid": false,
+    "reason": "v2 uses reasonCode, not free text"
+  },
+  {
+    "file": "service-v1/reader-invalid/duplicate-key.json",
+    "schema": "service-v1",
+    "valid": false,
+    "readerOnly": true,
+    "reason": "duplicate keys; most JSON parsers hide this from a schema"
+  },
+  {
+    "file": "service-v1/reader-invalid/trailing-data.json",
+    "schema": "service-v1",
+    "valid": false,
+    "readerOnly": true,
+    "reason": "content after the manifest object"
+  }
+]

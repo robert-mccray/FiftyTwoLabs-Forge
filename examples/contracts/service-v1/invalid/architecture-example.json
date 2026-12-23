@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "forge.service/v1",
+  "name": "sample-api",
+  "owner": "sample-team",
+  "template": "sample-http-service@1",
+  "adapters": [
+    "unit-test@1",
+    "synthetic-load@1",
+    "dependency-scan@1"
+  ],
+  "environment": "local",
+  "source": "."
+}

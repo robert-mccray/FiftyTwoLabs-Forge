@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "forge.evidence/v1",
+  "id": "0123456789abcdef0123456789abcdef",
+  "service": "sample-api",
+  "adapter": "sample-http@1",
+  "started": "2026-01-02T03:04:05.000000001Z",
+  "state": "succeeded",
+  "outcome": "banana",
+  "scope": "approved immutable sample; 20 loopback requests, 4 workers; no production or arbitrary repository testing",
+  "finished": "2026-01-02T03:04:06.000000002Z",
+  "template_sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+  "metrics": {
+    "requests": 20,
+    "p95_ms": 5.3,
+    "requests_per_second": 950.5
+  }
+}

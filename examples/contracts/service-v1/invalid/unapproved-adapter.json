@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "forge.service/v1",
+  "name": "sample-api",
+  "owner": "sample-team",
+  "template": "sample-http-service@1",
+  "adapters": [
+    "shell@1"
+  ],
+  "environment": "local"
+}

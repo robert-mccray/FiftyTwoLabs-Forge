@@ -5,11 +5,150 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
+	"time"
 
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/runner"
 )
+
+func TestReadOnlyDiagnosticsAndInvalidDispatch(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "absent-state")
+	t.Setenv("FORGE_HOME", home)
+	ctx := context.Background()
+	cases := []struct {
+		args []string
+		ok   bool
+	}{
+		{nil, true}, {[]string{"help"}, true}, {[]string{"--help"}, true},
+		{[]string{"-h"}, true}, {[]string{"version"}, true}, {[]string{"doctor"}, true},
+		{[]string{"unknown"}, false}, {[]string{"doctor", "extra"}, false},
+		{[]string{"version", "extra"}, false}, {[]string{"help", "extra"}, false},
+		{[]string{"service"}, false}, {[]string{"service", "unknown"}, false},
+		{[]string{"service", "register"}, false}, {[]string{"service", "list", "extra"}, false},
+		{[]string{"evidence", "unknown"}, false}, {[]string{"evidence", "export", "--id", "x"}, false},
+		{[]string{"verify"}, false}, {[]string{"status", "extra"}, false},
+	}
+	for _, tc := range cases {
+		var out bytes.Buffer
+		err := cli(ctx, tc.args, &out)
+		if (err == nil) != tc.ok {
+			t.Fatalf("%v: result %v, expected success=%v", tc.args, err, tc.ok)
+		}
+		if _, err := os.Stat(home); !os.IsNotExist(err) {
+			t.Fatalf("%v touched state: %v", tc.args, err)
+		}
+		if len(tc.args) == 1 && tc.args[0] == "doctor" {
+			var diagnostic map[string]any
+			if err := json.Unmarshal(out.Bytes(), &diagnostic); err != nil {
+				t.Fatal(err)
+			}
+			if diagnostic["state_inspected"] != false || diagnostic["python"] == nil || diagnostic["sqlite"] == nil {
+				t.Fatalf("unexpected diagnostic: %v", diagnostic)
+			}
+		}
+	}
+}
+
+// Compile and exercise the real process boundary, not just cli's returned error.
+func TestExecutableSmoke(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "forge")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if output, err := exec.CommandContext(ctx, "go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build executable: %v: %s", err, output)
+	}
+	home := filepath.Join(dir, "absent-state")
+	t.Setenv("FORGE_HOME", home)
+	invoke := func(want int, args ...string) []byte {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		cmd := exec.CommandContext(ctx, exe, args...)
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err := cmd.Run()
+		code := 0
+		if err != nil {
+			if exit, ok := err.(*exec.ExitError); ok {
+				code = exit.ExitCode()
+			} else {
+				t.Fatalf("%v: could not execute: %v", args, err)
+			}
+		}
+		if code != want {
+			t.Fatalf("%v: exit=%d want=%d stdout=%q stderr=%q", args, code, want, stdout.String(), stderr.String())
+		}
+		if (want == 0 && stderr.Len() != 0) || (want != 0 && (stdout.Len() != 0 || !bytes.Contains(stderr.Bytes(), []byte("forge:")))) {
+			t.Fatalf("%v: unexpected stdout/stderr: %q / %q", args, stdout.String(), stderr.String())
+		}
+		return stdout.Bytes()
+	}
+	assertAbsent := func() {
+		t.Helper()
+		if _, err := os.Stat(home); !os.IsNotExist(err) {
+			t.Fatalf("unexpected state creation: %v", err)
+		}
+	}
+	if got := bytes.TrimSpace(invoke(0, "version")); string(got) != version {
+		t.Fatalf("unexpected version: %q", got)
+	}
+	for _, args := range [][]string{nil, {"help"}, {"--help"}, {"-h"}} {
+		if got := invoke(0, args...); !bytes.Contains(got, []byte("forge doctor")) {
+			t.Fatalf("missing help text: %q", got)
+		}
+	}
+	var diagnostic map[string]any
+	if err := json.Unmarshal(invoke(0, "doctor"), &diagnostic); err != nil || diagnostic["state_inspected"] != false || diagnostic["python"] == nil || diagnostic["sqlite"] == nil || diagnostic["schema"] != float64(1) {
+		t.Fatalf("invalid diagnostic: %v, %v", diagnostic, err)
+	}
+	for _, args := range [][]string{
+		{"unknown"}, {"doctor", "extra"}, {"help", "extra"}, {"version", "extra"},
+		{"service"}, {"service", "list", "extra"}, {"service", "show", "--name", "../escape"},
+		{"project", "init"}, {"verify"}, {"verify", "--service", "../escape"},
+		{"evidence", "export", "--id", "x"}, {"status", "extra"},
+	} {
+		invoke(2, args...)
+		assertAbsent()
+	}
+	assertAbsent()
+	project := filepath.Join(dir, "invalid-project")
+	invoke(2, "project", "init", "--dir", project, "--name", "BAD_NAME", "--owner", "sample-team")
+	invoke(2, "project", "init", "--dir", project, "--name", "sample-api", "--owner", "BAD_OWNER")
+	if _, err := os.Stat(project); !os.IsNotExist(err) {
+		t.Fatalf("invalid project created output: %v", err)
+	}
+	invoke(1, "service", "register", "--manifest", filepath.Join(dir, "missing.json"))
+	assertAbsent()
+
+	// An existing unreadable-as-SQLite state file must remain byte-identical.
+	if err := os.Mkdir(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(home, "forge.sqlite3")
+	sentinel := []byte("synthetic non-database sentinel")
+	if err := os.WriteFile(db, sentinel, 0600); err != nil {
+		t.Fatal(err)
+	}
+	invoke(0, "doctor")
+	invoke(2, "unknown")
+	if got, err := os.ReadFile(db); err != nil || !bytes.Equal(got, sentinel) {
+		t.Fatalf("diagnostic modified existing state: %q, %v", got, err)
+	}
+	// Runtime prerequisite failure is exit 1 (not a usage error); help/version
+	// must still operate even when Python is unavailable.
+	t.Setenv("PATH", t.TempDir())
+	invoke(1, "doctor")
+	invoke(0, "version")
+	invoke(0, "--help")
+	if got, err := os.ReadFile(db); err != nil || !bytes.Equal(got, sentinel) {
+		t.Fatalf("failed diagnostic modified existing state: %q, %v", got, err)
+	}
+}
 
 func TestGoldenPath(t *testing.T) {
 	if _, err := runner.Python(); err != nil {

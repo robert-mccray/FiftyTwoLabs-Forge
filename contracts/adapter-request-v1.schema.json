@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/robert-mccray/FiftyTwoLabs-Forge/contracts/adapter-request-v1.schema.json",
+  "title": "Forge adapter request v1",
+  "description": "Forge to adapter. Has no dedicated field for a command, path, environment or credential.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "adapter",
+    "operation",
+    "sourceRevision",
+    "timeoutMs",
+    "maxOutputBytes",
+    "configuration",
+    "expectedMeasurements"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "forge.adapter-request/v1"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "adapter": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}@[1-9][0-9]{0,8}$"
+    },
+    "operation": {
+      "const": "verify"
+    },
+    "sourceRevision": {
+      "description": "What was verified. A template digest is not a Git commit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "git-commit",
+            "template-sha256"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "git-commit"
+            },
+            "value": {
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "template-sha256"
+            },
+            "value": {
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "timeoutMs": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 300000
+    },
+    "maxOutputBytes": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 1048576
+    },
+    "configuration": {
+      "description": "Adapter options: at most 16 flat scalars. Strings are plain tokens, which can still hold a secret or a command name; the executor must allow only the names and values each adapter defines.",
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          }
+        ]
+      }
+    },
+    "expectedMeasurements": {
+      "description": "Names a passed response must contain.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      }
+    }
+  }
+}

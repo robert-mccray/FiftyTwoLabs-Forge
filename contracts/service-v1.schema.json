@@ -1,6 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/robert-mccray/FiftyTwoLabs-Forge/contracts/service-v1.schema.json",
   "title": "Forge sample service manifest v1",
+  "description": "Contents of forge.json. Reader rules that JSON Schema cannot express are in contracts/README.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "name", "owner", "template", "adapters", "environment"],
