@@ -48,7 +48,7 @@ var (
 // processTree is an adapter and the processes it starts.
 type processTree interface {
 	prepare(*exec.Cmd)     // called before the adapter starts
-	add(*os.Process) error // contains the started adapter
+	add(*os.Process) error // contains the started adapter and lets it run
 	kill() error           // stops everything; used as exec.Cmd.Cancel
 	stop() error           // stops what is left after the adapter exits; an error means something may still run
 	close()
@@ -154,7 +154,8 @@ func execute(ctx context.Context, a policy.Adapter, files map[string][]byte, inp
 	if err := cmd.Start(); err != nil {
 		return false, err
 	}
-	// Adapters wait for the request, so they are contained before they act.
+	// The adapter is contained before it gets its request, and on Windows before
+	// it runs at all.
 	contained := tree.add(cmd.Process)
 	if contained == nil {
 		_, _ = stdin.Write(input) // a failed write shows up as a crash or an invalid response

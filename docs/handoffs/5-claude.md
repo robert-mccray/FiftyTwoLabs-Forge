@@ -41,7 +41,7 @@ Policy refusals return an error before anything starts, and never repeat the rej
 
 1. Evidence stays v1, so its reason text is the text the CLI writes today. The specific reason code is in the execution result, but v1 has nowhere to store it. Evidence v2 does.
 2. Strict JSON parsing uses the standard library's `encoding/json/v2`. No dependency was added.
-3. Process trees use a process group on Unix and a job object on Windows, called through the standard `syscall` package. The adapter gets its request only after it is contained.
+3. Process trees use a process group on Unix and a job object on Windows, called through the standard `syscall` package. On Windows the adapter starts suspended and runs only once it is in the job. On Unix it starts in its own group.
 4. Measurement limits are policy: exactly 20 requests, a 95th percentile of at most 60 s, and at most 1,000,000 requests per second.
 5. Redaction replaces any scope or reason text that Forge did not write itself.
 
@@ -72,6 +72,8 @@ After Codex's review of `5260849`, two security findings were fixed:
 
 1. `policy.Lookup` returned maps and slices shared with the approved list, so a caller could change the policy. The list is now built anew for each call.
 2. On Windows, a failed job stop skipped stopping the adapter itself, and a failed final cleanup was ignored. Both are now attempted, a pass is never reported when cleanup is unconfirmed, and the job uses `KILL_ON_JOB_CLOSE`.
+
+One hosted Windows job then failed once at `9b91c49` (PR #14): an adapter that exited very quickly was gone before it joined the job, so its result was `internal_error` instead of `invalid_response`. Starting the adapter suspended closes that gap, and `TestAdapterDoesNotRunBeforeItIsContained` covers it.
 
 Go readers and JSON Schemas agree on every adapter response v1 and evidence v1 fixture and edge case. Hosted CI results are on the PR.
 
