@@ -88,6 +88,9 @@ func TestSignalsCancelVerification(t *testing.T) {
 			if err != nil || stored.State != "cancelled" || stored.Outcome != "error" {
 				t.Errorf("stored record is %s/%s: %v", stored.State, stored.Outcome, err)
 			}
+			if left, err := filepath.Glob(filepath.Join(dir, "state", "runs", "*")); err != nil || len(left) != 0 {
+				t.Errorf("leases left after a cancel: %v %v", left, err)
+			}
 			raw, err := os.ReadFile(pidFile)
 			if err != nil {
 				t.Fatal(err)
