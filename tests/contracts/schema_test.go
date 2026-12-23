@@ -1,8 +1,5 @@
-//go:build contractschema
-
-// These tests evaluate JSON Schema and need github.com/google/jsonschema-go.
-// They stay behind a build tag until that dependency is resolved with checksum
-// verification; see docs/handoffs/3-claude.md. Remove the tag at that point.
+// These tests evaluate the published JSON Schemas with a test-only validator,
+// github.com/google/jsonschema-go. It must not be imported outside tests.
 package contracts
 
 import (

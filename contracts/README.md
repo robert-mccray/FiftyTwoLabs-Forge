@@ -77,6 +77,9 @@ v1 records are not converted: they lack a job ID and source revision, and those 
 
 ## Tests
 
-`go test ./tests/contracts` checks the fixture index, schema conventions, the Go manifest reader, and the fields the built CLI emits. It does **not** evaluate the schemas.
+`go test ./tests/contracts` runs everything, with no build tags:
 
-Schema evaluation is in `tests/contracts/schema_test.go`, behind the `contractschema` build tag. It cannot build until its validator dependency is resolved with checksum verification; the steps are in the [handoff](../docs/handoffs/3-claude.md).
+- `contracts_test.go` checks the fixture index, schema conventions, the Go manifest reader, and the fields the built CLI emits.
+- `schema_test.go` evaluates the schemas. It checks each one against the draft 2020-12 metaschema, then runs the fixtures, the edge cases, every state/outcome pair and real CLI records through them.
+
+Schema evaluation uses [`github.com/google/jsonschema-go`](https://github.com/google/jsonschema-go). It is a test-only dependency: do not import it from `cmd/` or `internal/`. Verification results are in the [handoff](../docs/handoffs/3-claude.md).
