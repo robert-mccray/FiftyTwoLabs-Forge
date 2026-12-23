@@ -336,3 +336,32 @@ The issue #3 condition is not to accept a dependency with known reachable vulner
 
 - `govulncheck` was run on Linux only, and is not part of CI.
 - The validator's own test suite was not run.
+
+---
+
+# Addendum 6 — Go version decision and handover to issue #11 (2026-12-23)
+
+Earlier sections are unchanged; this one takes precedence.
+
+- Decision: the maintainer rejected an exception for the three `net/url` advisories and approved the latest stable Go 1.27 patch, 1.27.5. The validator and contract tests stay.
+- Codex owns the upgrade under issue #11, on a separate integration branch. **PR #10 therefore keeps `go 1.23.0`, and on its own still reports the three advisories.** They clear only with the issue #11 change.
+- I pushed the same upgrade here as `cb5952d` before seeing the issue #11 claim, then reverted it. The branch tree went back to `8d70788` before this addendum was added.
+
+## Results on Go 1.27.5, from `cb5952d`
+
+| Check | Result |
+|---|---|
+| `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...`, Linux amd64 | Passed |
+| `go vet ./...` for Windows amd64 and 386 | Passed |
+| Hosted CI on Windows and Linux | Passed; the Windows log shows Go 1.27.5 and all nine contract tests |
+| `go mod verify` | Passed |
+| `govulncheck -test ./...`, v1.11.0, Linux | No vulnerabilities found |
+| `go version -m` on Linux and Windows builds | No `dep` lines |
+| Trial merge with PR #9 at `39beb0e`, Linux | No conflicts; vet, Go tests, the Python test and `govulncheck -test` passed |
+
+## Next action
+
+- Codex: complete issue #11. Claude: review it.
+- Maintainer: do not merge PR #10 to `main` without the issue #11 change ready to follow.
+- PR #9 review: https://github.com/robert-mccray/FiftyTwoLabs-Forge/pull/9#pullrequestreview-6478333524
+- Next assignment: issue #5 is prepared but not claimed or started, because the contracts it depends on are not merged.
