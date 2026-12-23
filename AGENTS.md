@@ -22,3 +22,6 @@ Local-first Go CLI internal developer platform; v1.0 is in-process CLI, SQLite s
 
 ## Verification
 The Go foundation exists. Run formatting checks on LF-normalized Go source, `go vet ./...`, `go test ./...`, and `go build ./cmd/forge`. Use a unique temporary `FORGE_HOME` for runtime checks; never overwrite local state. Run relevant Python and contract tests and report actual results. See docs/decisions/0001-contract-versioning.md for the scoped issue #3 dependency exception; coordinate go.mod/go.sum with issue #2. ADR 0002 records the maintainer-approved Go 1.27.5 minimum; keep the validator test-only, no new production runtime dependency or further Go minor upgrade without approval. Verify modules with default checksum settings and run production and test-inclusive govulncheck per CI.
+
+## Starting or resuming an agent session
+Use [copyable startup prompts](docs/AGENT-STARTUP-PROMPTS.md) and the [agent startup runbook](docs/runbooks/agent-startup.md). Current issue ownership and approval rules remain authoritative.
