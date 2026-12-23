@@ -56,7 +56,11 @@ The fixture tests the health endpoint and missing endpoint on loopback, then mea
 - Container instructions are examples; Kubernetes plan/apply, scanners, SBOM, monitoring, complete evidence contracts and release artifacts are pending. No cloud operations are implemented.
 - This is not a sandbox for hostile source, not an independent security audit, and not a claim of production readiness. Keep the state directory private.
 
-See [foundation notes](docs/v1-foundation.md) and the architecture docs. License selection and release review are pending.
+See [foundation notes](docs/v1-foundation.md) and the architecture docs. Release review is pending.
+
+## License
+
+Forge Core is licensed under the [Apache License 2.0](LICENSE) (SPDX: `Apache-2.0`). See [NOTICE](NOTICE), [third-party notices](THIRD_PARTY_NOTICES.md) and the [licensing decision](docs/decisions/licensing.md).
 
 ## Working with coding agents
 
