@@ -70,3 +70,15 @@ Forge Core is licensed under the [Apache License 2.0](LICENSE) (SPDX: `Apache-2.
 - [Agent startup prompts](docs/runbooks/agent-startup.md)
 - [Parallel development runbook](docs/runbooks/parallel-development.md) and [handoff template](docs/handoffs/TEMPLATE.md)
 - [Contract versioning and test dependency decision](docs/decisions/0001-contract-versioning.md)
+
+## Release candidate archives
+
+From a clean, committed checkout with Go 1.27.5, Git and Python 3.10+ installed, run:
+
+```sh
+go run ./cmd/forge-release --out dist/release-a
+go run ./cmd/forge-release --out dist/release-b
+python tests/release/verify.py dist/release-a --compare dist/release-b --smoke
+```
+
+Create the `dist` parent directory first; each output directory must be new. Four unsigned ZIPs target Windows/Linux on amd64/arm64, with `SHA256SUMS`, the exact committed license and notices, source revision and toolchain metadata. The build refuses a dirty checkout, missing license, unexpected binary metadata or an existing destination. On failure the partial output is left in place without a completed checksum manifest; use a new directory for another attempt. CI rebuilds on Ubuntu, compares hashes and smoke-tests the *same* archives on Linux and Windows amd64. Arm64 binaries are cross-built, not runtime-tested by this matrix. Python with SQLite remains a separate prerequisite. The release workflow uploads short-lived CI artifacts only, never tags or publishes a GitHub release. Reproducibility is checked under the same runner/toolchain and checkout; it is not a signing or cross-host reproducibility promise. SBOM and final release-file scanning remain release review gates. `deploy apply` is outside v1.0.
