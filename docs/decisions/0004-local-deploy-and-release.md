@@ -21,6 +21,7 @@ The work is split so that everything except the last part can be built and teste
 The command changes nothing and never contacts a cluster. It prints a plan as JSON and exits 0, or refuses.
 
 - **Service.** It must be registered, and its project must match the approved template.
+- **Local state.** Forge reads its database without write access. It never creates or upgrades one, and refuses if the database is missing or has another schema version.
 - **Target.** Only one context name is accepted, `kind-forge-local`, which Kind gives a cluster named `forge-local`. The name is built in. There is no option to change it, and the current context is ignored.
 - **Context check.** Forge reads that one context with a fixed `kubectl config view` command, which only reads local files and hides credentials. It refuses unless all of these hold:
   - the context, cluster and user are all named `kind-forge-local`
@@ -51,7 +52,7 @@ A name and a loopback address do not prove that a cluster is Kind or disposable.
 
 ## Scope
 
-New `internal/infrastructure/`, a release program and CI workflow, one command in `cmd/forge/`, README, tests and a handoff. No change to storage, evidence, the executor, contracts or dependencies. `kubectl` is needed only for `deploy plan`.
+New `internal/infrastructure/`, a release program and CI workflow, one command in `cmd/forge/`, README, tests and a handoff. Storage gains a read-only lookup beside the existing one. No change to evidence, the executor, contracts or dependencies. `kubectl` is needed only for `deploy plan`.
 
 ## Alternatives
 

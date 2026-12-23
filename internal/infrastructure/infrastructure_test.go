@@ -1,7 +1,11 @@
 package infrastructure
 
 import (
+	"context"
 	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +23,7 @@ func TestParseTarget(t *testing.T) {
 	for what, raw := range map[string]string{
 		"as Kind writes it": kind,
 		"IPv6 loopback":     strings.Replace(kind, address, "https://[::1]:41234", 1),
+		"older kubectl":     strings.Replace(kind, `"clusters"`, `"preferences":{},"clusters"`, 1),
 		"default namespace": strings.Replace(kind, `"context":{`, `"context":{"namespace":"sample",`, 1),
 	} {
 		if target, err := parseTarget([]byte(raw)); err != nil || target.Context != Context || !strings.Contains(raw, target.Server) {
@@ -33,6 +38,14 @@ func TestParseTarget(t *testing.T) {
 		"empty output":         "",
 		"not JSON":             "error",
 		"no entries":           `{"clusters":null,"users":null,"contexts":null}`,
+		"duplicate clusters":   swap(`"users":[`, `"clusters":[],"users":[`),
+		"misspelled key":       swap(`"users":`, `"Users":`),
+		"unknown setting":      swap(`"users":[`, `"extensions":[],"users":[`),
+		"unknown on an entry":  swap(`"users":[{`, `"users":[{"extra":true,`),
+		"preferences set":      swap(`"users":[`, `"preferences":{"colors":true},"users":[`),
+		"other kind":           swap(`"Config"`, `"List"`),
+		"other version":        swap(`"v1"`, `"v2"`),
+		"other current":        swap(`"current-context":"kind-forge-local"`, `"current-context":"production"`),
 		"other context":        swap(`"contexts":[{"name":"kind-forge-local"`, `"contexts":[{"name":"production"`),
 		"other cluster":        swap(`"clusters":[{"name":"kind-forge-local"`, `"clusters":[{"name":"production"`),
 		"other user":           swap(`"users":[{"name":"kind-forge-local"`, `"users":[{"name":"admin"`),
@@ -64,6 +77,49 @@ func TestParseTarget(t *testing.T) {
 		if target, err := parseTarget([]byte(raw)); err == nil {
 			t.Errorf("%s accepted: %+v", what, target)
 		}
+	}
+}
+
+func TestMissingKubectl(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	if _, err := ReadTarget(context.Background()); err == nil || !strings.Contains(err.Error(), "kubectl is required") {
+		t.Errorf("got %v", err)
+	}
+}
+
+// Uses the real kubectl where there is one, with a synthetic configuration
+// only. It contacts no cluster.
+func TestRealKubectl(t *testing.T) {
+	if _, err := exec.LookPath("kubectl"); err != nil {
+		t.Skip("kubectl is not installed")
+	}
+	config := func(entry string) string {
+		return `{"kind":"Config","apiVersion":"v1","current-context":"production",
+"clusters":[{"name":"production","cluster":{"server":"https://10.0.0.1:6443"}},{"name":"kind-forge-local","cluster":{` + entry + `"certificate-authority-data":"Zm9v"}}],
+"users":[{"name":"production","user":{"token":"synthetic"}},{"name":"kind-forge-local","user":{"client-certificate-data":"Zm9v","client-key-data":"Zm9v"}}],
+"contexts":[{"name":"production","context":{"cluster":"production","user":"production"}},{"name":"kind-forge-local","context":{"cluster":"kind-forge-local","user":"kind-forge-local"}}]}`
+	}
+	path := filepath.Join(t.TempDir(), "config")
+	t.Setenv("KUBECONFIG", path)
+	const local = `"server":"https://127.0.0.1:41234",`
+	for entry, ok := range map[string]bool{
+		local:                               true, // although the current context is another cluster
+		`"server":"https://10.0.0.1:6443",`: false,
+		local + `"proxy-url":"http://10.0.0.1:3128",`: false,
+	} {
+		if err := os.WriteFile(path, []byte(config(entry)), 0600); err != nil {
+			t.Fatal(err)
+		}
+		target, err := ReadTarget(context.Background())
+		if (err == nil) != ok || (ok && target.Server != "https://127.0.0.1:41234") {
+			t.Errorf("%s: %+v, %v", entry, target, err)
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadTarget(context.Background()); err == nil {
+		t.Error("missing configuration accepted")
 	}
 }
 
@@ -109,6 +165,7 @@ func TestPlan(t *testing.T) {
 		"digest":          {"sample-api", "main", target},
 		"context":         {"sample-api", hash, Target{Context: "production", Server: target.Server}},
 		"no server":       {"sample-api", hash, Target{Context: Context}},
+		"remote server":   {"sample-api", hash, Target{Context: Context, Server: "https://10.0.0.1:6443"}},
 	} {
 		if _, err := NewPlan(bad.service, bad.fingerprint, bad.target, now); err == nil {
 			t.Errorf("invalid %s accepted", what)

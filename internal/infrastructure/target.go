@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -80,7 +79,11 @@ func parseTarget(raw []byte) (Target, error) {
 		return Target{}, fmt.Errorf("context %s is not a dedicated local Kind cluster: %s", Context, why)
 	}
 	var config struct {
-		Clusters []struct {
+		Kind        string   `json:"kind"`
+		APIVersion  string   `json:"apiVersion"`
+		Current     string   `json:"current-context"`
+		Preferences struct{} `json:"preferences"` // older versions of kubectl print it empty
+		Clusters    []struct {
 			Name    string          `json:"name"`
 			Cluster json.RawMessage `json:"cluster"`
 		} `json:"clusters"`
@@ -93,8 +96,12 @@ func parseTarget(raw []byte) (Target, error) {
 			Context json.RawMessage `json:"context"`
 		} `json:"contexts"`
 	}
-	if err := json.Unmarshal(raw, &config); err != nil {
-		return refuse("its configuration cannot be read")
+	if err := execution.Decode(raw, &config); err != nil {
+		return refuse("its configuration has unexpected settings or cannot be read")
+	}
+	// With --minify, kubectl reports the requested context as the current one.
+	if config.Kind != "Config" || config.APIVersion != "v1" || config.Current != Context {
+		return refuse("kubectl did not return the requested context")
 	}
 	if len(config.Clusters) != 1 || len(config.Users) != 1 || len(config.Contexts) != 1 {
 		return refuse("it needs exactly one cluster, user and context")
@@ -126,14 +133,16 @@ func parseTarget(raw []byte) (Target, error) {
 	if err := execution.Decode(config.Clusters[0].Cluster, &cluster); err != nil || cluster.Authority == "" {
 		return refuse("its cluster must have only a server and a certificate authority")
 	}
-	server, err := url.Parse(cluster.Server)
-	if err != nil || server.Scheme != "https" {
-		return refuse("its server must use https on a loopback address")
-	}
-	// Requiring the exact spelling rules out paths, queries and user names.
-	address, err := netip.ParseAddrPort(server.Host)
-	if err != nil || !address.Addr().IsLoopback() || address.Port() == 0 || cluster.Server != "https://"+address.String() {
+	if !localServer(cluster.Server) {
 		return refuse("its server must use https on a loopback address")
 	}
 	return Target{Context: Context, Server: cluster.Server}, nil
+}
+
+// localServer accepts only https://<loopback IP address>:<port>, so a path, a
+// query or a user name is refused too.
+func localServer(server string) bool {
+	host, https := strings.CutPrefix(server, "https://")
+	address, err := netip.ParseAddrPort(host)
+	return https && err == nil && address.Addr().IsLoopback() && address.Port() != 0 && host == address.String()
 }

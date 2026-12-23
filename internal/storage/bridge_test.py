@@ -53,6 +53,32 @@ class StorageTests(unittest.TestCase):
                 db.execute("INSERT INTO runs VALUES (?,?,?,?,?)",
                            (run["id"], run["service"], run["started"], run["state"], json.dumps(run)))
 
+    def read(self, op, data=None, ok=True):
+        result = subprocess.run([sys.executable, "-I", "-B", str(BRIDGE)], text=True,
+                                input=json.dumps({"db": str(self.db), "op": op, "data": data, "readOnly": True}),
+                                capture_output=True, timeout=12)
+        self.assertEqual(result.returncode == 0, ok, result.stderr)
+        return json.loads(result.stdout) if ok else None
+
+    def files(self):
+        return {p.name: p.read_bytes() for p in self.root.iterdir()}
+
+    def test_read_only_never_changes_state(self):
+        self.read("services", ok=False)
+        self.assertEqual(self.files(), {})
+        self.legacy(self.passed)
+        before = self.files()
+        self.assertEqual(self.read("service", {"name": "sample-api"}), {"schema": 1, "result": None})
+        self.assertEqual(self.files(), before)
+        self.call("services")
+        before = self.files()
+        self.assertEqual(self.read("service", {"name": "sample-api"}), {"schema": 2, "result": self.service})
+        self.assertEqual(self.read("run", {"id": ID}), {"schema": 2, "result": self.passed})
+        for op, data in (("register", dict(self.service, name="other-api")), ("start", dict(self.running, id="c" * 32)),
+                         ("finish", self.passed), ("doctor", None)):
+            self.read(op, data, ok=False)
+        self.assertEqual(self.files(), before)
+
     def test_registry_and_durable_lifecycle(self):
         self.assertEqual(self.call("services"), [])
         self.assertIsNone(self.call("service", {"name": "missing"}))

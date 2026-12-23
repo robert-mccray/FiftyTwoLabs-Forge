@@ -43,7 +43,7 @@ type Plan struct {
 // NewPlan builds the fixed resources for a service whose project matched the
 // approved template.
 func NewPlan(service, fingerprint string, target Target, now time.Time) (Plan, error) {
-	if !catalog.ValidID(service) || !digest.MatchString(fingerprint) || target.Context != Context || target.Server == "" {
+	if !catalog.ValidID(service) || !digest.MatchString(fingerprint) || target.Context != Context || !localServer(target.Server) {
 		return Plan{}, errors.New("invalid plan input")
 	}
 	if !resourceName.MatchString(service) {

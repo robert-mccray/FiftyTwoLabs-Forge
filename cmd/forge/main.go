@@ -243,6 +243,9 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 			return err
 		}
 	}
+	if args[0] == "deploy" { // before storage.Open, because planning changes nothing
+		return deployPlan(ctx, v["service"], w)
+	}
 	s, err := storage.Open()
 	if err != nil {
 		return err
@@ -271,24 +274,18 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 			}
 			return output(w, result)
 		case "show":
-			service, err := getService(ctx, s, v["name"])
+			service, err := getService(ctx, s.Call, v["name"])
 			if err != nil {
 				return err
 			}
 			return output(w, service)
 		}
 	case "verify":
-		service, err := getService(ctx, s, v["service"])
+		service, err := getService(ctx, s.Call, v["service"])
 		if err != nil {
 			return err
 		}
 		return verify(ctx, s, service, w)
-	case "deploy":
-		service, err := getService(ctx, s, v["service"])
-		if err != nil {
-			return err
-		}
-		return deployPlan(ctx, service, w)
 	case "evidence":
 		switch args[1] {
 		case "list":
@@ -359,12 +356,13 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 	return errors.New("unknown command; run forge help")
 }
 
-func getService(ctx context.Context, s storage.Store, name string) (catalog.Service, error) {
+// getService finds a service with either Store.Call or Store.Read.
+func getService(ctx context.Context, lookup func(context.Context, string, any, any) error, name string) (catalog.Service, error) {
 	if !catalog.ValidID(name) {
 		return catalog.Service{}, errors.New("invalid service ID")
 	}
 	var service *catalog.Service
-	if err := s.Call(ctx, "service", map[string]string{"name": name}, &service); err != nil {
+	if err := lookup(ctx, "service", map[string]string{"name": name}, &service); err != nil {
 		return catalog.Service{}, err
 	}
 	if service == nil {
@@ -457,7 +455,15 @@ func runSample(ctx context.Context, id, fingerprint string) execution.Result {
 }
 
 // deployPlan prints what a deployment would create. It changes nothing.
-func deployPlan(ctx context.Context, service catalog.Service, w io.Writer) error {
+func deployPlan(ctx context.Context, name string, w io.Writer) error {
+	s, err := storage.Locate()
+	if err != nil {
+		return err
+	}
+	service, err := getService(ctx, s.Read, name)
+	if err != nil {
+		return err
+	}
 	fingerprint := approvedFingerprint(service)
 	if fingerprint == "" {
 		return errors.New("project no longer matches its registration or the approved template")
