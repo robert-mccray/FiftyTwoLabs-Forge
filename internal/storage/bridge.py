@@ -231,9 +231,13 @@ def main():
     try:
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA busy_timeout=5000")
+        # Commit a successful schema upgrade independently of the requested
+        # operation. A later rejected command must not create another backup.
         with db:
             db.execute("BEGIN IMMEDIATE")
             migrate(db, path)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
             result = operate(db, request["op"], request.get("data") or {})
         print(dump(result))
     finally:

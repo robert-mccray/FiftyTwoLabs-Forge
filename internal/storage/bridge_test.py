@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 BRIDGE = pathlib.Path(__file__).with_name("bridge.py")
 ID = "a" * 32
@@ -141,12 +142,32 @@ class StorageTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as db, db:
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 99)
 
-    def test_migration_and_invalid_operation_rollback(self):
+    def test_failure_after_ddl_rolls_back_migration(self):
         self.legacy(self.passed)
+        migrate = runpy.run_path(str(BRIDGE))["migrate"]
+        def fail(*args):
+            raise RuntimeError("synthetic copy failure")
+        with closing(sqlite3.connect(self.db)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            with patch.dict(migrate.__globals__, {"insert_run": fail}):
+                with self.assertRaises(RuntimeError), db:
+                    db.execute("BEGIN IMMEDIATE")
+                    migrate(db, str(self.db))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='runs_v2'").fetchone())
+            self.assertEqual(json.loads(db.execute("SELECT payload FROM runs").fetchone()[0]), self.passed)
+        self.assertEqual(len(list(self.root.glob("forge-schema-v1-*.sqlite3"))), 1)
+
+    def test_failed_operations_do_not_repeat_a_successful_migration(self):
+        self.legacy(self.passed)
+        for _ in range(3):
+            self.call("run", {"id": "invalid"}, ok=False)
         self.call("unknown", ok=False)
         with closing(sqlite3.connect(self.db)) as db, db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 2)
             self.assertEqual(json.loads(db.execute("SELECT payload FROM runs").fetchone()[0]), self.passed)
+        self.assertEqual(len(list(self.root.glob("forge-schema-v1-*.sqlite3"))), 1)
         self.assertEqual(self.call("runs"), [self.passed])
 
     def test_contract_fixtures(self):
