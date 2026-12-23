@@ -18,3 +18,7 @@ Issue #4 remains blocked on approved integration of #2/#3/#11. Read-only synthet
  
 ## Approval / overnight stop gate
 No PR merged, credential/security permissions changed, paid services used, destructive operations or live deployments made. Runtime checks use isolated temporary state and OS loopback fixture ports. Await maintainer approval before merging; no further dependent implementation until integration. 
+
+## CI finding and remediation
+- Initial combined run [51322102192](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51322102192): both Ubuntu jobs passed; both Windows jobs failed at `go mod tidy -diff` before runtime scans. Windows log 158547633606 showed identical checksum strings removed/re-added (CRLF checkout). The Ubuntu 3.13 log verified exact go1.27.5 linux/amd64, all 16 Go tests (including all 9 contract tests), verified modules, no external module in binary, and both production and test-inclusive govulncheck scans reported **No vulnerabilities found**.
+- Remediated narrow module metadata line ending policy on PR #9: remote `485a677a207ac3455b2801945e00d00ac1f7b3b4`, local `bd2987eb81c52445bc4607eed2b8cab88242bb18`, same tree `7c07a4c94c6f73fa10b606a7c760f28aa80a6ccf`. `git check-attr text eol -- go.mod go.sum` confirms LF. No go.mod/go.sum contents or checksums changed; no checks skipped. Re-run full combined matrix on this follow-up. Claude coordinated through #3. PR #10 latest `fa382caa8195a78256da4930f25874c74cbd00c4` adds only its handoff since ad89ecf; preserve it too.

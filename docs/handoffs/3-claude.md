@@ -377,3 +377,13 @@ This replaces the ownership and `go 1.23.0` statements in Addendum 6. Its test r
 - PR #10 no longer reports the three advisories.
 - Codex's contract review finding is addressed: the README and the request schema's descriptions now say that a plain token can still hold a secret or a command name, and that issue #5 must enforce per-adapter options. What the schema accepts is unchanged.
 - Checks on this change, Go 1.27.5, Linux: `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...`, `go mod verify` and `govulncheck -test ./...` passed.
+
+---
+
+# Addendum 8 — integration with the updated PR #9 (2026-12-23)
+
+- PR #9 at `c121579` addresses the review; no blocking findings remain. Second review: see PR #9.
+- PR #10 at `ad89ecf`: hosted CI passed on Windows and Linux.
+- Trial merge of both, Go 1.27.5, Linux: no conflicts. Format, vet, all Go tests, the Python test, `go mod verify`, `go mod tidy -diff`, the binary dependency check and both `govulncheck` scans passed.
+- The merged tree has not run in hosted CI. That is part of issue #11.
+- Both PRs wait for maintainer approval. Issue #5 stays unstarted until the contracts merge and its owner is agreed.
