@@ -1,6 +1,6 @@
 # ADR 0004: Local deployment plan and release artifacts
 
-Status: **proposed**, 2026-12-23. For issue #7. Not approved, and nothing here is implemented.
+Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is implemented in a later pull request. Parts 2 and 3 are not.
 
 ## Problem
 
@@ -21,14 +21,17 @@ The work is split so that everything except the last part can be built and teste
 The command changes nothing and never contacts a cluster. It prints a plan as JSON and exits 0, or refuses.
 
 - **Service.** It must be registered, and its project must match the approved template.
+- **Local state.** Forge reads its database without write access. It never creates or upgrades one, and refuses if the database is missing or has another schema version.
 - **Target.** Only one context name is accepted, `kind-forge-local`, which Kind gives a cluster named `forge-local`. The name is built in. There is no option to change it, and the current context is ignored.
 - **Context check.** Forge reads that one context with a fixed `kubectl config view` command, which only reads local files and hides credentials. It refuses unless all of these hold:
   - the context, cluster and user are all named `kind-forge-local`
   - the server is `https` on a loopback IP address
   - certificate checks are on, and there is no proxy
   - the user has no command or plugin that supplies credentials
+  - the entries hold nothing else that Kind does not write, so an unknown setting is refused too
 - **Resources.** A fixed list from a template inside Forge: one namespace, one Deployment and one ClusterIP Service. The pod runs as a non-root user with a read-only root file system, no added privileges, no host mounts, no service account token, and CPU and memory limits. The image is local only and is never pulled.
-- **Plan ID.** The SHA-256 of the plan's exact bytes: the target, server address, template digest, resources and expiry time. Any change gives another ID.
+- **Names.** A service ID over 57 characters, or one that ends in a hyphen, is refused, because Kubernetes would not accept the names.
+- **Plan ID.** The SHA-256 of the plan's compact JSON: the target, server address, template digest, resources and expiry time. Any change gives another ID.
 
 Plans are not stored yet. Storing them and recording approval belong to part 3, because only `apply` uses them.
 
@@ -49,7 +52,7 @@ A name and a loopback address do not prove that a cluster is Kind or disposable.
 
 ## Scope
 
-New `internal/infrastructure/`, a release program and CI workflow, one command in `cmd/forge/`, README, tests and a handoff. No change to storage, evidence, the executor, contracts or dependencies. `kubectl` is needed only for `deploy plan`.
+New `internal/infrastructure/`, a release program and CI workflow, one command in `cmd/forge/`, README, tests and a handoff. Storage gains a read-only lookup beside the existing one. No change to evidence, the executor, contracts or dependencies. `kubectl` is needed only for `deploy plan`.
 
 ## Alternatives
 

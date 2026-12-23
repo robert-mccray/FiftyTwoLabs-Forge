@@ -1,6 +1,6 @@
 # ADR 0003: Recovering interrupted runs
 
-Status: **proposed**, 2026-12-23. For issue #18. Codex reviewed the design and accepted it with the safeguards below. It is implemented in PR #19 and takes effect only if the maintainer approves the merge.
+Status: **merged** in PR #19, 2026-12-23. For issue #18.
 
 ## Problem
 

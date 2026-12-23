@@ -3,12 +3,14 @@ import datetime
 import json
 import math
 import os
+import pathlib
 import re
 import sqlite3
 import sys
 import tempfile
 
 SCHEMA = 2
+READS = {"services", "service", "runs", "run"}
 PAIRS = {("running", "pending"), ("succeeded", "passed"),
          ("failed", "failed"), ("failed", "skipped"), ("failed", "error"),
          ("cancelled", "error")}
@@ -223,9 +225,27 @@ def operate(db, op, data):
     raise ValueError("unknown storage operation")
 
 
+def read_only(path, op, data):
+    """Runs a read operation without creating, migrating or changing the database."""
+    require(op in READS)
+    db = sqlite3.connect(pathlib.Path(path).as_uri() + "?mode=ro", timeout=5, uri=True)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")  # the version and the rows come from one snapshot
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        # The caller explains an unsupported schema; its tables are not read.
+        return {"schema": version, "result": operate(db, op, data) if version == SCHEMA else None}
+    finally:
+        db.close()
+
+
 def main():
     request = parse(sys.stdin.read())
     path = request["db"]
+    if request.get("readOnly"):
+        print(dump(read_only(path, request["op"], request.get("data") or {})))
+        return
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
     try:

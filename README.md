@@ -53,7 +53,8 @@ The fixture tests the health endpoint and missing endpoint on loopback, then mea
 - Sample template only. Project edits deliberately block the bundled verifier; approved extensible adapters remain future work.
 - Python is required for SQLite and verification. A native Go SQLite driver can be evaluated later; no third-party Go runtime dependencies. The coordinated versioned-contract suite uses github.com/google/jsonschema-go v0.4.4 only in tests (issue #3).
 - Run history lists the latest 1,000 runs; a run whose Forge process was killed stays `running` until you close it with `forge evidence recover --id RUN_ID`. It closes as an error, or as skipped if the project had changed, and never as a pass. Runs from before this command cannot be recovered. Keep `FORGE_HOME` on a local disk. Freshness is 24 hours.
-- Container instructions are examples; Kubernetes plan/apply, scanners, SBOM, monitoring, complete evidence contracts and release artifacts are pending. No cloud operations are implemented.
+- `forge deploy plan --service ID --environment local` prints what a local deployment would create, with an ID and a one-hour expiry. It changes nothing, not even an older local database, which it refuses. It needs `kubectl`, and accepts only a Kind cluster named `forge-local`. There is no apply command yet ([ADR 0004](docs/decisions/0004-local-deploy-and-release.md)).
+- Container instructions are examples; Kubernetes apply, scanners, SBOM, monitoring, complete evidence contracts and release artifacts are pending. No cloud operations are implemented.
 - This is not a sandbox for hostile source, not an independent security audit, and not a claim of production readiness. Keep the state directory private.
 
 See [foundation notes](docs/v1-foundation.md) and the architecture docs. Release review is pending.
