@@ -27,6 +27,7 @@ const (
 	reasonSkipped   = "sample or manifest differs from approved registration"
 	reasonCancelled = "cancelled"
 	reasonError     = "adapter runtime or contract failure"
+	reasonLost      = "interrupted before a result was recorded"
 )
 
 var (
@@ -108,6 +109,22 @@ func (r Record) Finish(result execution.Result, fingerprint string, at time.Time
 	default:
 		r.Reason = reasonError
 	}
+	return r, r.Validate()
+}
+
+// Recover closes a run whose owner is known to be gone. The outcome is never a
+// pass. An empty fingerprint means the precondition had failed, so nothing was
+// going to run. Finished is the time of recovery; when the owner stopped is
+// unknown.
+func (r Record) Recover(fingerprint string, at time.Time) (Record, error) {
+	if fingerprint == "" {
+		return r.Skip(at)
+	}
+	r, err := r.Finish(execution.Result{State: "failed", Outcome: "error"}, fingerprint, at)
+	if err != nil {
+		return Record{}, err
+	}
+	r.Reason = reasonLost
 	return r, r.Validate()
 }
 
@@ -195,7 +212,7 @@ func (r Record) Redact() (Record, error) {
 		r.Scope = redacted
 	}
 	switch r.Reason {
-	case "", reasonFailed, reasonSkipped, reasonCancelled, reasonError:
+	case "", reasonFailed, reasonSkipped, reasonCancelled, reasonError, reasonLost:
 	default:
 		r.Reason = redacted
 	}

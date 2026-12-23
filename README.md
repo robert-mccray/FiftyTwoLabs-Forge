@@ -52,7 +52,7 @@ The fixture tests the health endpoint and missing endpoint on loopback, then mea
 - Single local operator; no API, portal, remotely submitted jobs or multi-tenant identity.
 - Sample template only. Project edits deliberately block the bundled verifier; approved extensible adapters remain future work.
 - Python is required for SQLite and verification. A native Go SQLite driver can be evaluated later; no third-party Go runtime dependencies. The coordinated versioned-contract suite uses github.com/google/jsonschema-go v0.4.4 only in tests (issue #3).
-- Run history lists the latest 1,000 runs; interrupted hard-killed runs remain pending until a future recovery feature. Freshness is 24 hours.
+- Run history lists the latest 1,000 runs; a run whose Forge process was killed stays `running` until you close it with `forge evidence recover --id RUN_ID`. It closes as an error, or as skipped if the project had changed, and never as a pass. Runs from before this command cannot be recovered. Keep `FORGE_HOME` on a local disk. Freshness is 24 hours.
 - Container instructions are examples; Kubernetes plan/apply, scanners, SBOM, monitoring, complete evidence contracts and release artifacts are pending. No cloud operations are implemented.
 - This is not a sandbox for hostile source, not an independent security audit, and not a claim of production readiness. Keep the state directory private.
 

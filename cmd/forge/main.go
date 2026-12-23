@@ -21,6 +21,7 @@ import (
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/catalog"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/evidence"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/execution"
+	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/lease"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/runner"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/scaffold"
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/storage"
@@ -39,6 +40,7 @@ const usage = `Forge - local-first engineering platform
   forge evidence list
   forge evidence show --id RUN
   forge evidence export --id RUN --sanitized
+  forge evidence recover --id RUN
   forge status
 
 FORGE_HOME overrides the private local SQLite state directory.
@@ -134,7 +136,7 @@ func parseStateCommand(args []string) (map[string]string, error) {
 		} else {
 			switch args[1] {
 			case "list":
-			case "show":
+			case "show", "recover":
 				names = []string{"id"}
 			case "export":
 				if len(flags) == 0 || flags[len(flags)-1] != "--sanitized" {
@@ -159,6 +161,9 @@ func parseStateCommand(args []string) (map[string]string, error) {
 		if id, exists := v[field]; exists && !catalog.ValidID(id) {
 			return nil, errors.New("invalid service ID")
 		}
+	}
+	if args[0] == "evidence" && args[1] == "recover" && !lease.ValidID(v["id"]) {
+		return nil, errors.New("invalid run ID")
 	}
 	return v, nil
 }
@@ -276,6 +281,8 @@ func cli(ctx context.Context, args []string, w io.Writer) error {
 				return err
 			}
 			return output(w, runs)
+		case "recover":
+			return recoverRun(ctx, s, v["id"], w)
 		case "show", "export":
 			var r *evidence.Record
 			if err := s.Call(ctx, "run", map[string]string{"id": v["id"]}, &r); err != nil {
@@ -363,26 +370,30 @@ func verify(ctx context.Context, s storage.Store, service catalog.Service, w io.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// Cancelling must not interrupt a storage call: a committed start would then
-	// have no terminal result.
-	persist := func(op string, r evidence.Record) error {
-		bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
-		defer cancel()
-		var ignored evidence.Record
-		return s.Call(bounded, op, r, &ignored)
+	fingerprint := approvedFingerprint(service)
+	// From here on, a run that Forge cannot finish can be recovered.
+	owner, err := lease.Create(filepath.Dir(s.Path), lease.NewFacts(id, service.Name, record.Started, fingerprint))
+	if err != nil {
+		return fmt.Errorf("cannot create run lease: %w", err)
 	}
-	if err := persist("start", record); err != nil {
-		return err
+	if err := persist(ctx, s, "start", record); err != nil {
+		_ = owner.Close() // the run may have been stored, so keep its lease
+		return fmt.Errorf("could not confirm the start of run %s: %w", id, err)
 	}
-	fingerprint, result := runSample(ctx, id, service)
+	result := execution.Result{State: "failed", Outcome: "skipped", Reason: "precondition_failed"}
+	if fingerprint != "" {
+		result = runSample(ctx, id, fingerprint)
+	}
 	// Elapsed time is monotonic, so a clock change cannot put the finish before the start.
 	record, err = record.Finish(result, fingerprint, started.Add(time.Since(started)))
+	if err == nil {
+		err = persist(ctx, s, "finish", record)
+	}
 	if err != nil {
-		return fmt.Errorf("terminal evidence is invalid for %s: %w", id, err)
+		_ = owner.Close()
+		return fmt.Errorf("could not confirm the result of run %s; check it with evidence show, or close it with evidence recover: %w", id, err)
 	}
-	if err := persist("finish", record); err != nil {
-		return fmt.Errorf("terminal evidence persistence failed for %s: %w", id, err)
-	}
+	_ = owner.Remove() // the result is stored; recover deletes a file left here
 	if err := output(w, record); err != nil {
 		return err
 	}
@@ -392,18 +403,31 @@ func verify(ctx context.Context, s storage.Store, service catalog.Service, w io.
 	return nil
 }
 
-// runSample checks that the project still matches its registration, then runs
-// the approved sample. It never runs the project's own files.
-func runSample(ctx context.Context, id string, service catalog.Service) (string, execution.Result) {
-	skipped := execution.Result{State: "failed", Outcome: "skipped", Reason: "precondition_failed"}
+// persist stores a record. Cancelling must not interrupt it: a committed start
+// would then have no terminal result.
+func persist(ctx context.Context, s storage.Store, op string, r evidence.Record) error {
+	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	var ignored evidence.Record
+	return s.Call(bounded, op, r, &ignored)
+}
+
+// approvedFingerprint returns the template digest, or nothing if the project no
+// longer matches its registration.
+func approvedFingerprint(service catalog.Service) string {
 	current, err := catalog.Read(filepath.Join(service.Root, "forge.json"))
 	if err != nil || current.Name != service.Name || current.Owner != service.Owner || current.Root != service.Root {
-		return "", skipped
+		return ""
 	}
 	fingerprint, err := scaffold.Fingerprint(service.Root)
 	if err != nil {
-		return "", skipped
+		return ""
 	}
+	return fingerprint
+}
+
+// runSample runs the approved sample. It never runs the project's own files.
+func runSample(ctx context.Context, id, fingerprint string) execution.Result {
 	result, err := execution.Run(ctx, execution.Input{
 		RunID:   id,
 		Adapter: catalog.Adapter,
@@ -411,7 +435,55 @@ func runSample(ctx context.Context, id string, service catalog.Service) (string,
 		Files:   map[string][]byte{"app.py": scaffold.Source("app.py"), "test_app.py": scaffold.Source("test_app.py")},
 	})
 	if err != nil { // policy refused it, so nothing ran
-		result = execution.Result{State: "failed", Outcome: "error", Reason: "internal_error"}
+		return execution.Result{State: "failed", Outcome: "error", Reason: "internal_error"}
 	}
-	return fingerprint, result
+	return result
+}
+
+// recoverRun closes a run whose owner is gone. Holding the lease proves that,
+// and storage only accepts a result for a run that is still running.
+func recoverRun(ctx context.Context, s storage.Store, id string, w io.Writer) error {
+	owner, leaseErr := lease.Open(filepath.Dir(s.Path), id)
+	if leaseErr == nil {
+		defer owner.Close()
+	}
+	var record *evidence.Record
+	if err := s.Call(ctx, "run", map[string]string{"id": id}, &record); err != nil {
+		return err
+	}
+	if record == nil {
+		// A storage process can outlive a killed Forge for a moment and still
+		// store the run, so its lease stays.
+		return errors.New("run not found; if Forge has only just stopped, try again")
+	}
+	if record.State != "running" {
+		if leaseErr == nil {
+			_ = owner.Remove()
+		}
+		return errors.New("run is already finished; finished evidence does not change")
+	}
+	switch {
+	case errors.Is(leaseErr, lease.ErrActive):
+		return errors.New("run is still active; if Forge has only just stopped, try again")
+	case errors.Is(leaseErr, lease.ErrMissing):
+		return errors.New("run cannot be recovered, because nothing shows that its owner is gone; it stays running, so verify the service again")
+	case leaseErr != nil:
+		return fmt.Errorf("run cannot be recovered: %w", leaseErr)
+	}
+	facts := owner.Facts
+	if facts.Service != record.Service || facts.Started != record.Started {
+		return errors.New("run cannot be recovered: its lease describes a different run")
+	}
+	if facts.Fingerprint != "" && facts.Fingerprint != templateFingerprint() {
+		return errors.New("run cannot be recovered: its digest is not the approved template")
+	}
+	closed, err := record.Recover(facts.Fingerprint, time.Now())
+	if err != nil {
+		return fmt.Errorf("run cannot be recovered; check the system clock: %w", err)
+	}
+	if err := persist(ctx, s, "finish", closed); err != nil {
+		return fmt.Errorf("recovery was not confirmed; check the run with evidence show: %w", err)
+	}
+	_ = owner.Remove()
+	return output(w, closed)
 }

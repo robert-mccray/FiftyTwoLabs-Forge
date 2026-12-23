@@ -66,6 +66,24 @@ func TestFinish(t *testing.T) {
 	}
 }
 
+func TestRecover(t *testing.T) {
+	for fingerprint, outcome := range map[string]string{hash: "error", "": "skipped"} {
+		r, err := running(t).Recover(fingerprint, finish)
+		if err != nil || r.State != "failed" || r.Outcome != outcome || r.Metrics != nil || r.Reason == "" {
+			t.Errorf("got %+v, %v; want failed/%s", r, err, outcome)
+		}
+		if clean, err := r.Redact(); err != nil || clean.Reason != r.Reason {
+			t.Errorf("export changed the reason to %q: %v", clean.Reason, err)
+		}
+		if _, err := r.Recover(fingerprint, finish); err == nil {
+			t.Error("finished run was recovered")
+		}
+		if _, err := running(t).Recover(fingerprint, start.Add(-time.Second)); err == nil {
+			t.Error("clock before the start accepted")
+		}
+	}
+}
+
 func TestDecodeRejectsWhatASchemaCannot(t *testing.T) {
 	r, err := running(t).Finish(pass, hash, finish)
 	if err != nil {
