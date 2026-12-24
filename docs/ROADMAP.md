@@ -1,6 +1,6 @@
 # Engineering roadmap
 
-The GitHub issue queue is authoritative for live status and ownership. This snapshot is based on main `c3c8132` and its merged PRs. Claim only unblocked tasks, use isolated worktrees, and coordinate shared files before editing.
+The GitHub issue queue is authoritative for live status and ownership. This snapshot is based on the published RC commit `33f8761` and its merged PRs. Claim only unblocked tasks, use isolated worktrees, and coordinate shared files before editing.
 
 | Priority | Issue | Owner/status | Dependencies / next step |
 |---|---|---|---|
@@ -12,10 +12,11 @@ The GitHub issue queue is authoritative for live status and ownership. This snap
 | P2 | [Scaffold and end-to-end verification](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/6) | Codex — complete | Merged #20 |
 | P1 | [Interrupted-run recovery](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/18) | Claude — complete, independently reviewed #19 | Legacy runs not recoverable; local-disk ownership only |
 | P2 | [Apache-2.0 licensing](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/22) | Codex — complete | Merged #23; release notices reviewed separately |
-| P2 | [Optional local deploy and release candidate](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/7) | Claude: deploy and release hardening/version; Codex: build, independent review and integration | Plan-only #24; release #27–29; disposition P2 Git isolation/Unicode notice, then RC verification and publication approval |
+| P2 | [Optional local deploy and release candidate](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/7) | Claude: published-asset check and hardening; Codex: independent review and integration | Plan-only #24; release #27-29/#31; v1.0.0-rc.1 published; Git minimum/SPDX validation follow-up and stable-release review remain |
 
 ## Release gates
 - Maintain approved scope: `deploy apply` is after v1.0; no live cluster action without specific approval.
 - Review fixes against exact commits, run source, packaging, SBOM, binary scans and native smoke gates, record precise evidence and limitations. ARM64 is cross-built only; no production claims.
-- Prepare the RC version as an approved PR; maintainer approves merge, tag and release publication separately. CI uploads unsigned time-limited artifacts only.
+- [v1.0.0-rc.1](https://github.com/robert-mccray/FiftyTwoLabs-Forge/releases/tag/v1.0.0-rc.1) is published at `33f8761`; the maintainer approves each subsequent merge, tag and release publication separately. CI uploads unsigned time-limited artifacts only.
+- After #7, propose stable-release acceptance/smoke criteria and explicitly scoped v1.1 work for maintainer review. Portal/API and live apply are outside the approved v1.0 scope; no implementation is authorized by this roadmap note.
 - See [project state](PROJECT-STATE.md) and [ADR 0004](decisions/0004-local-deploy-and-release.md) for current outstanding gates.
