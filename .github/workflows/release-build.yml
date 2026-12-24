@@ -25,11 +25,13 @@ jobs:
       - run: go mod download
       - run: go mod verify
       - run: go mod tidy -diff
-      - name: Build twice, the second time with ignored files present
+      - name: Build twice, the second time with ignored files and a Git tag
         run: |
           go run ./cmd/forge-release --out "$RUNNER_TEMP/forge-release-a"
           (cd internal/scaffold/sample && python -m unittest)
           test -d internal/scaffold/sample/__pycache__
+          # Only on this runner: a tag must not change the files.
+          git tag v1.999.0
           go run ./cmd/forge-release --out "$RUNNER_TEMP/forge-release-b"
       - name: Verify reproducibility, licenses and checksums
         run: python tests/release/verify.py "$RUNNER_TEMP/forge-release-a" --compare "$RUNNER_TEMP/forge-release-b"
