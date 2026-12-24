@@ -71,7 +71,9 @@ func requireGit() error {
 // committed files can reach a binary. Git status does not report ignored files,
 // so a clean working directory is not enough.
 func checkout(repo, dir, revision string) error {
-	args := []string{"clone", "--quiet", "--no-checkout", "--template="}
+	// Without --no-tags, Go would stamp a different version into the binary after
+	// the commit or an earlier one is tagged.
+	args := []string{"clone", "--quiet", "--no-checkout", "--no-tags", "--template="}
 	// The clone keeps these. The attributes file has a default place in the home
 	// directory, which Git reads even without user configuration.
 	for _, setting := range []string{"core.autocrlf=false", "core.eol=lf", "core.hooksPath=/dev/null", "core.attributesFile=/dev/null"} {

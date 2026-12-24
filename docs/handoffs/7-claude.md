@@ -72,3 +72,5 @@ The maintainer approved a checklist for the stable release on 2026-12-24; the is
 ## The v1.0.0 commit
 
 The version is `1.0.0` in the CLI, the release tool and the verifier. Nothing else in `cmd/forge`, `internal`, `contracts` or the modules changed since `1.0.0-rc.1` (`33f8761`), so there is no second release candidate. The upgrade test still starts from the published rc.1 files. Publishing needs an independent review of the exact release commit and the maintainer's approval.
+
+**Tags changed the build.** After `v1.0.0-rc.1` was tagged, a rebuild of `main` in a clone with tags gave other checksums than hosted CI, whose checkout has none. Go stamps a module version made from the tags. The release tool now clones without tags. The published rc.1 files are not affected; rebuild that version from a clone made with `--no-tags`.
