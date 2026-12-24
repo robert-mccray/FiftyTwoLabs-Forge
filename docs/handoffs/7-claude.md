@@ -22,4 +22,4 @@
 - **Problem:** the review of PR #27 found that files Git ignores, such as `sample/__pycache__`, could get into a release binary. The PR was merged before the fix.
 - **Fix:** the build uses a fresh local clone of the commit, the embed line names its three files, and only Go settings that say where to find and check modules are taken from the caller.
 - **Tests:** `TestCheckoutHasOnlyCommittedFiles`, `TestOnlyApprovedFilesAreEmbedded`, and a release workflow that does its second build with ignored files present and compares the hashes.
-- **Still open before a release:** a software bill of materials, scanning the final files, and the standard-library notices.
+- **Left for the next change:** a software bill of materials, scanning the final files, and the standard-library notices.

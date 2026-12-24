@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -23,7 +24,7 @@ const toolchain = "go1.27.5"
 type target struct{ os, arch string }
 
 var targets = []target{{"linux", "amd64"}, {"linux", "arm64"}, {"windows", "amd64"}, {"windows", "arm64"}}
-var notices = []string{"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "docs/licenses/go-BSD-3-Clause.txt", "docs/licenses/go-PATENTS.txt", "docs/licenses/go-cmp-BSD-3-Clause.txt", "docs/licenses/jsonschema-go-MIT.txt"}
+var notices = []string{"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "docs/licenses/go-BSD-3-Clause.txt", "docs/licenses/go-PATENTS.txt", "docs/licenses/go-stdlib-notices.txt", "docs/licenses/go-cmp-BSD-3-Clause.txt", "docs/licenses/jsonschema-go-MIT.txt"}
 
 func main() {
 	out := flag.String("out", "", "new output directory (must not exist)")
@@ -74,6 +75,15 @@ func build(dest string) error {
 		return err
 	}
 	revision := strings.TrimSpace(string(rev))
+	// The commit time, not the clock, so that a rebuild gives the same bytes.
+	stamp, err := git("show", "--no-patch", "--format=%ct", revision)
+	if err != nil {
+		return err
+	}
+	seconds, err := strconv.ParseInt(strings.TrimSpace(string(stamp)), 10, 64)
+	if err != nil {
+		return fmt.Errorf("commit time: %w", err)
+	}
 	entries := map[string][]byte{}
 	for _, name := range notices {
 		// Use the exact committed bytes, independent of checkout line endings.
@@ -131,6 +141,9 @@ func build(dest string) error {
 		}
 		files[bin] = data
 		files["RELEASE-INFO.txt"] = []byte(fmt.Sprintf("Forge development release candidate\nRevision: %s\nToolchain: %s\nTarget: %s/%s\nPython 3.10+ with SQLite is required. kubectl is optional for plan-only deployment.\nNo cluster apply, signing, or stable release is implied.\n", revision, toolchain, t.os, t.arch))
+		if files[sbomName], err = sbom(t, revision, time.Unix(seconds, 0), bin, data); err != nil {
+			return err
+		}
 		name := fmt.Sprintf("forge-%s-%s.zip", t.os, t.arch)
 		raw, err := archive(files, bin)
 		if err != nil {

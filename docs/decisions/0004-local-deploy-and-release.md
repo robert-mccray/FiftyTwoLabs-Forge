@@ -69,4 +69,4 @@ On Windows and Linux, with a stand-in for `kubectl`: every refusal above, one at
 
 - Issue #22 adds the license files. The release build depends on it.
 - Issue #18 is merged or explicitly deferred.
-- A software bill of materials and scanning of release files are also in the architecture and are not covered here.
+- A software bill of materials and scanning of release files are also in the architecture. They were added after this decision, under issue #7.
