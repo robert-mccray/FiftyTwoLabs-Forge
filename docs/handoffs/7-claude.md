@@ -44,3 +44,10 @@
 - **Checks on Linux amd64, Go 1.27.5:** all Go tests; vet for Linux, Windows and darwin; tidy, module verification and the source scan; the binary scan and native smoke test; `spdx-tools` 0.8.3 on all four documents, by hand. A build with a synthetic hook, filter and attributes file set for the user gave the same archives as a clean build.
 - **Limits:** the isolation needs Git 2.32 or later; with an older Git, only the comparison protects the build. Someone who controls the machine, the Go toolchain or Git itself can still change a build. The archives are unsigned, and arm64 is not run.
 - **Still open before a release:** Codex's review of this change, and the maintainer's approval to merge, tag and publish.
+
+## Pre-release v1.0.0-rc.1
+
+- **Published** by the maintainer on 2026-12-24 at 05:50 UTC, from `33f8761` (PR #31 merged), after Codex's review passed: <https://github.com/robert-mccray/FiftyTwoLabs-Forge/releases/tag/v1.0.0-rc.1>
+- **Checked afterwards on Linux:** the tag points to that commit. The five public files are identical to a local build, whose checksums match the hosted build. `verify.py --compare --scan --smoke` passed on the downloaded files.
+- **Follow-up on `fix/claude-7-git-minimum`:** the build refuses Git older than 2.32, which would silently ignore the isolation settings.
+- **Open:** the full SPDX schema check in CI that Codex suggested. Builds from `main` still report `1.0.0-rc.1`, so a development build looks like the pre-release; the next version needs a maintainer decision.

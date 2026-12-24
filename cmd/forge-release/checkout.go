@@ -35,10 +35,30 @@ func isolateGit(in []string) []string {
 	return append(out, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_ATTR_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
 }
 
+// checkGitVersion refuses a Git that would ignore the settings in isolateGit
+// without saying so. GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM came with 2.32.
+func checkGitVersion(output string) error {
+	var major, minor int
+	if _, err := fmt.Sscanf(output, "git version %d.%d", &major, &minor); err != nil {
+		return fmt.Errorf("cannot read the Git version from %q", strings.TrimSpace(output))
+	}
+	if major < 2 || (major == 2 && minor < 32) {
+		return fmt.Errorf("Git 2.32 or later is required, got %d.%d", major, minor)
+	}
+	return nil
+}
+
 // checkout copies one commit into a new directory. Building there means that only
 // committed files can reach a binary. Git status does not report ignored files,
 // so a clean working directory is not enough.
 func checkout(repo, dir, revision string) error {
+	installed, err := git("version")
+	if err != nil {
+		return err
+	}
+	if err := checkGitVersion(string(installed)); err != nil {
+		return err
+	}
 	args := []string{"clone", "--quiet", "--no-checkout", "--template="}
 	// The clone keeps these. The attributes file has a default place in the home
 	// directory, which Git reads even without user configuration.

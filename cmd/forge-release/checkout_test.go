@@ -157,3 +157,20 @@ func TestVerifySourceRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckGitVersion(t *testing.T) {
+	for output, ok := range map[string]bool{
+		"git version 2.32.0\n":                 true,
+		"git version 2.54.0.windows.1\n":       true,
+		"git version 2.39.5 (Apple Git-154)\n": true,
+		"git version 3.0.0\n":                  true,
+		"git version 2.31.8\n":                 false,
+		"git version 1.99.0\n":                 false,
+		"git version unknown\n":                false,
+		"":                                     false,
+	} {
+		if err := checkGitVersion(output); (err == nil) != ok {
+			t.Errorf("%q: got %v", output, err)
+		}
+	}
+}
