@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -33,6 +35,36 @@ func isolateGit(in []string) []string {
 		}
 	}
 	return append(out, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_ATTR_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
+}
+
+// checkGitVersion refuses a Git that would ignore the settings in isolateGit
+// without saying so. GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM came with 2.32.
+func checkGitVersion(output string) error {
+	match := gitVersion.FindStringSubmatch(output)
+	if match == nil {
+		return fmt.Errorf("cannot read the Git version from %q", strings.TrimSpace(output))
+	}
+	major, majorErr := strconv.Atoi(match[1])
+	minor, minorErr := strconv.Atoi(match[2])
+	if err := errors.Join(majorErr, minorErr); err != nil {
+		return err
+	}
+	if major < 2 || (major == 2 && minor < 32) {
+		return fmt.Errorf("Git 2.32 or later is required, got %d.%d", major, minor)
+	}
+	return nil
+}
+
+var gitVersion = regexp.MustCompile(`^git version ([0-9]+)\.([0-9]+)(?:[.\s]|$)`)
+
+// requireGit must come before any other Git command, because even git status can
+// run a program that the caller's configuration names. git version reads none.
+func requireGit() error {
+	installed, err := git("version")
+	if err != nil {
+		return err
+	}
+	return checkGitVersion(string(installed))
 }
 
 // checkout copies one commit into a new directory. Building there means that only

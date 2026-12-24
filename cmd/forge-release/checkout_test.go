@@ -4,9 +4,82 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+// With these set, the test binary stands in for Git: it logs its arguments and
+// reports a version.
+const (
+	standInLog     = "FORGE_TEST_GIT_LOG"
+	standInVersion = "FORGE_TEST_GIT_VERSION"
+)
+
+func TestMain(m *testing.M) {
+	if path := os.Getenv(standInLog); path != "" {
+		os.Exit(standInGit(path))
+	}
+	os.Exit(m.Run())
+}
+
+func standInGit(path string) int {
+	log, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return 3
+	}
+	defer log.Close()
+	if _, err := log.WriteString(strings.Join(os.Args[1:], " ") + "\n"); err != nil {
+		return 3
+	}
+	if len(os.Args) == 2 && os.Args[1] == "version" {
+		os.Stdout.WriteString("git version " + os.Getenv(standInVersion) + "\n")
+		return 0
+	}
+	return 1
+}
+
+// An old Git ignores the isolation, so no command that reads configuration may run.
+func TestBuildChecksGitFirst(t *testing.T) {
+	if runtime.Version() != toolchain {
+		t.Skipf("build requires %s, this is %s", toolchain, runtime.Version())
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	name := "git"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	writeFile(t, filepath.Join(bin, name), string(binary))
+	t.Setenv("PATH", bin)
+	for version, want := range map[string]struct{ calls, message string }{
+		"2.31.8": {"version\n", "Git 2.32 or later is required, got 2.31"},
+		// The control: a supported version goes on to the next command.
+		"2.32.0": {"version\nrev-parse --show-toplevel\n", "git rev-parse"},
+	} {
+		t.Run(version, func(t *testing.T) {
+			log, out := filepath.Join(t.TempDir(), "log"), filepath.Join(t.TempDir(), "out")
+			t.Setenv(standInLog, log)
+			t.Setenv(standInVersion, version)
+			if err := build(out); err == nil || !strings.Contains(err.Error(), want.message) {
+				t.Errorf("got %v, want %s", err, want.message)
+			}
+			if calls, err := os.ReadFile(log); err != nil || string(calls) != want.calls {
+				t.Errorf("Git calls %q, %v, want %q", calls, err, want.calls)
+			}
+			if _, err := os.Stat(out); !os.IsNotExist(err) {
+				t.Errorf("the output path was created: %v", err)
+			}
+		})
+	}
+}
 
 func writeFile(t *testing.T, path, text string) {
 	t.Helper()
@@ -155,5 +228,24 @@ func TestVerifySourceRefusals(t *testing.T) {
 				t.Errorf("got %v, want %s", err, test.want)
 			}
 		})
+	}
+}
+
+func TestCheckGitVersion(t *testing.T) {
+	for output, ok := range map[string]bool{
+		"git version 2.32.0\n":                 true,
+		"git version 2.54.0.windows.1\n":       true,
+		"git version 2.39.5 (Apple Git-154)\n": true,
+		"git version 3.0.0\n":                  true,
+		"git version 2.31.8\n":                 false,
+		"git version 1.99.0\n":                 false,
+		"git version 2.32junk\n":               false,
+		"git version 2.32":                     true,
+		"git version unknown\n":                false,
+		"":                                     false,
+	} {
+		if err := checkGitVersion(output); (err == nil) != ok {
+			t.Errorf("%q: got %v", output, err)
+		}
 	}
 }

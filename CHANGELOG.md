@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.0.0-rc.1 (not published)
+## Unreleased
+
+- The release build refuses Git older than 2.32.
+
+## 1.0.0-rc.1 (pre-release, 2026-12-24)
 
 - Initial CLI, manifest validation, SQLite registry, approved HTTP scaffold.
 - Bounded embedded verification, durable run state, evidence export and status.
