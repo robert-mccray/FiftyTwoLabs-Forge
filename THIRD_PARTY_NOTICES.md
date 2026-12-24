@@ -8,6 +8,7 @@ Forge's original source is licensed under Apache-2.0. Third-party material remai
 | Unicode data 17.0.0, and CLDR time zone names on Windows | Tables inside the Go standard library | [Unicode License V3](docs/licenses/unicode-LICENSE-V3.txt); [upstream](https://github.com/unicode-org/icu/blob/main/LICENSE) |
 | github.com/google/jsonschema-go v0.4.4 | Contract test validator only | [MIT](docs/licenses/jsonschema-go-MIT.txt); [upstream](https://github.com/google/jsonschema-go/tree/v0.4.4) |
 | github.com/google/go-cmp v0.7.0 | Transitive module, not linked into the production CLI | [BSD-3-Clause](docs/licenses/go-cmp-BSD-3-Clause.txt); [upstream](https://github.com/google/go-cmp/tree/v0.7.0) |
+| SPDX 2.3 JSON schema | Release tests only; not in release archives | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), by the SPDX Workgroup; [upstream](https://github.com/spdx/spdx-spec/blob/v2.3/schemas/spdx-schema.json) |
 
 The Go notices are copied from the pinned toolchain; module notices are copied from the pinned, checksum-verified module cache. Forge does not bundle the Python interpreter or its SQLite library; users install Python separately. The sample Dockerfile references a Python base image, not a redistributable Forge-built image. If distributing a container, bundled interpreter, additional dependency, or other third-party material, inventory its resolved components and preserve the applicable notices before release.
 
