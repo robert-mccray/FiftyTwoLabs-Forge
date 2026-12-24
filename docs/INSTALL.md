@@ -39,13 +39,13 @@ cd forge
 
 ### Check where the files were built
 
-Releases after `1.0.0-rc.1` have a GitHub attestation. It proves that this repository's release workflow built the file from `main`. With the [GitHub CLI](https://cli.github.com), signed in to any GitHub account, run:
+Releases after `1.0.0-rc.1` have a GitHub attestation. It shows which workflow and which commit a file was built from. With the [GitHub CLI](https://cli.github.com), signed in to any GitHub account, run:
 
 ```sh
-gh attestation verify forge-linux-amd64.zip --repo robert-mccray/FiftyTwoLabs-Forge --source-ref refs/heads/main
+gh attestation verify forge-linux-amd64.zip --repo robert-mccray/FiftyTwoLabs-Forge --source-ref refs/heads/main --signer-workflow robert-mccray/FiftyTwoLabs-Forge/.github/workflows/release-build.yml
 ```
 
-Use the name of the file you downloaded. The attestation does not stop Windows from warning about the program.
+Use the name of the file you downloaded. The command passes only if this repository's release workflow built that exact file from `main`. To check the commit too, add `--source-digest` and the full commit ID that the release page names. The attestation does not stop Windows from warning about the program.
 
 ## Where Forge keeps your data
 

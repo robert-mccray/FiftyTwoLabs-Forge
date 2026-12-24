@@ -1,4 +1,4 @@
-// Command forge-release builds unsigned release candidates; it never publishes.
+// Command forge-release builds unsigned release archives; it never publishes.
 package main
 
 import (
@@ -21,7 +21,7 @@ import (
 
 const (
 	toolchain = "go1.27.5"
-	version   = "1.0.0-rc.1" // the same as in cmd/forge; a test compares them
+	version   = "1.0.0" // the same as in cmd/forge; a test compares them
 )
 
 type target struct{ os, arch string }
@@ -138,7 +138,7 @@ func build(dest string) error {
 			files[k] = v
 		}
 		files[bin] = data
-		files["RELEASE-INFO.txt"] = []byte(fmt.Sprintf("Forge release candidate\nVersion: %s\nRevision: %s\nToolchain: %s\nTarget: %s/%s\nPython 3.10+ with SQLite is required. kubectl is optional for plan-only deployment.\nNo cluster apply, signing, or stable release is implied.\n", version, revision, toolchain, t.os, t.arch))
+		files["RELEASE-INFO.txt"] = []byte(fmt.Sprintf("Forge\nVersion: %s\nRevision: %s\nToolchain: %s\nTarget: %s/%s\nPython 3.10+ with SQLite is required. kubectl is optional for plan-only deployment.\nThis archive has no code signature. Forge does not deploy to a cluster.\n", version, revision, toolchain, t.os, t.arch))
 		if files[sbomName], err = sbom(t, revision, time.Unix(seconds, 0), bin, data); err != nil {
 			return err
 		}

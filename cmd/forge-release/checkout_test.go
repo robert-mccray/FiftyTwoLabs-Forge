@@ -249,3 +249,19 @@ func TestCheckGitVersion(t *testing.T) {
 		}
 	}
 }
+
+// Go stamps a version made from Git tags into the binary, so the tag of a release
+// would change what the same commit builds.
+func TestCheckoutHasNoTags(t *testing.T) {
+	repo, dir := t.TempDir(), filepath.Join(t.TempDir(), "source")
+	runGit(t, "init", "--quiet", repo)
+	writeFile(t, filepath.Join(repo, "file"), "content\n")
+	revision := commitAll(t, repo)
+	runGit(t, "-C", repo, "tag", "v1.0.0")
+	if err := checkout(repo, dir, revision); err != nil {
+		t.Fatal(err)
+	}
+	if tags := runGit(t, "-C", dir, "tag", "--list"); tags != "" {
+		t.Errorf("the checkout has the tags %q", tags)
+	}
+}

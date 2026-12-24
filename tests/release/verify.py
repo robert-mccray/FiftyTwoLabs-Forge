@@ -1,4 +1,4 @@
-"""Verify the exact four release candidate archives, optionally smoke-test a native one."""
+"""Verify the exact four release archives, optionally smoke-test a native one."""
 import argparse
 import hashlib
 import json
@@ -16,7 +16,7 @@ NOTICES = ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'docs/licenses/go-BSD-
            'docs/licenses/go-PATENTS.txt', 'docs/licenses/go-stdlib-notices.txt',
            'docs/licenses/go-cmp-BSD-3-Clause.txt', 'docs/licenses/jsonschema-go-MIT.txt',
            'docs/licenses/unicode-LICENSE-V3.txt']
-VERSION = '1.0.0-rc.1'
+VERSION = '1.0.0'
 SBOM = 'SBOM.spdx.json'
 SCANNER = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0'
 # The checksums of the published release, so that a replaced file is refused.
@@ -185,7 +185,7 @@ def upgrade(directory, previous):
 
 
 def cluster(directory):
-    """Plan a deployment against the running Kind cluster named forge-local, and prove that nothing was created."""
+    """Plan a deployment against the running Kind cluster named forge-local, and check that it adds or removes no namespace, deployment or service."""
     def kubectl(*args, **options):
         result = subprocess.run(['kubectl', '--context', 'kind-forge-local', *args], text=True, capture_output=True, timeout=120, **options)
         require(result.returncode == 0, f'kubectl {" ".join(args)} failed: {result.stderr}')
@@ -217,7 +217,7 @@ def cluster(directory):
         require('namespace/forge-sample-api' not in after, 'planning created the namespace')
         # Kubernetes may still be starting its own pods.
         require([o for o in after if not o.startswith('pod/')] == [o for o in before if not o.startswith('pod/')], 'planning changed the cluster')
-    print('A real Kind cluster was recognized, its API server accepted the planned resources, and nothing was created.')
+    print('A real Kind cluster was recognized, its API server accepted the planned resources, and its namespaces, deployments and services stayed the same.')
 
 
 def main():

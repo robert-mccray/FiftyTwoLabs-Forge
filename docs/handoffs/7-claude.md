@@ -68,3 +68,11 @@ The maintainer approved a checklist for the stable release on 2026-12-24; the is
 - **Docs:** `docs/INSTALL.md` covers installing, upgrading, removing and known limits. `SECURITY.md` names the supported version and a private way to report problems, which needs GitHub's private vulnerability reporting switched on. The Linux commands were run with the public `1.0.0-rc.1` files.
 - **Attestations:** a job in `release-build.yml` attests the four archives and `SHA256SUMS`, then verifies them. It runs only on pushes to `main`, after all other jobs, and only it has `id-token: write` and `attestations: write`. The maintainer approved both permissions on 2026-12-24.
 - **Limit:** the job cannot run on a pull request, so its first real run is after the merge. Release files must be the exact files from that run, or a rebuild with the same checksums.
+
+## The v1.0.0 commit
+
+The version is `1.0.0` in the CLI, the release tool and the verifier. Nothing else in `cmd/forge`, `internal`, `contracts` or the modules changed since `1.0.0-rc.1` (`33f8761`), so there is no second release candidate. The upgrade test still starts from the published rc.1 files. Publishing needs an independent review of the exact release commit and the maintainer's approval.
+
+**Tags changed the build.** After `v1.0.0-rc.1` was tagged, a rebuild of `main` in a clone with tags gave other checksums than hosted CI, whose checkout has none. Go stamps a module version made from the tags. The release tool now clones without tags. The published rc.1 files are not affected; rebuild that version from a clone made with `--no-tags`.
+
+**Codex's review of `932993d`** (PR #38) found no problem in the program. Fixed since: the attestation command in `docs/INSTALL.md` now names the release workflow; `RELEASE-INFO.txt`, the README and the cluster check say exactly what is true for a stable release; CI makes its second build from a checkout with an extra local tag. The maintainer has switched private vulnerability reporting on: on 2026-12-24 the GitHub API reported `enabled: true`. The integration owner updates `PROJECT-STATE.md`, `ROADMAP.md`, `v1-foundation.md` and ADR 0004, which still describe the pre-release.
