@@ -37,6 +37,16 @@ cd forge
 
 `forge doctor` fails if Python or SQLite is missing. The optional tools it lists can be `false`. Next, follow the [quickstart](../README.md#quickstart).
 
+### Check where the files were built
+
+Releases after `1.0.0-rc.1` have a GitHub attestation. It proves that this repository's release workflow built the file from `main`. With the [GitHub CLI](https://cli.github.com), signed in to any GitHub account, run:
+
+```sh
+gh attestation verify forge-linux-amd64.zip --repo robert-mccray/FiftyTwoLabs-Forge --source-ref refs/heads/main
+```
+
+Use the name of the file you downloaded. The attestation does not stop Windows from warning about the program.
+
 ## Where Forge keeps your data
 
 | System | Folder |
@@ -71,6 +81,6 @@ To go back to an older version, use the older program with the copy you made in 
 - `forge deploy plan` shows a deployment but cannot carry it out.
 - Forge is not a sandbox. Do not use it with code you do not trust.
 - Measurements describe the sample on your computer, not production performance.
-- The checksums show a damaged download. They come from the same page as the files, so they cannot show a forged one.
+- The checksums show a damaged download. They come from the same page as the files, so they cannot show a forged one. The attestation can.
 
 To report a security problem, see the [security policy](../SECURITY.md).
