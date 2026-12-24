@@ -19,12 +19,15 @@ import (
 	"time"
 )
 
-const toolchain = "go1.27.5"
+const (
+	toolchain = "go1.27.5"
+	version   = "1.0.0-rc.1" // the same as in cmd/forge; a test compares them
+)
 
 type target struct{ os, arch string }
 
 var targets = []target{{"linux", "amd64"}, {"linux", "arm64"}, {"windows", "amd64"}, {"windows", "arm64"}}
-var notices = []string{"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "docs/licenses/go-BSD-3-Clause.txt", "docs/licenses/go-PATENTS.txt", "docs/licenses/go-stdlib-notices.txt", "docs/licenses/go-cmp-BSD-3-Clause.txt", "docs/licenses/jsonschema-go-MIT.txt"}
+var notices = []string{"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "docs/licenses/go-BSD-3-Clause.txt", "docs/licenses/go-PATENTS.txt", "docs/licenses/go-stdlib-notices.txt", "docs/licenses/go-cmp-BSD-3-Clause.txt", "docs/licenses/jsonschema-go-MIT.txt", "docs/licenses/unicode-LICENSE-V3.txt"}
 
 func main() {
 	out := flag.String("out", "", "new output directory (must not exist)")
@@ -132,7 +135,7 @@ func build(dest string) error {
 			files[k] = v
 		}
 		files[bin] = data
-		files["RELEASE-INFO.txt"] = []byte(fmt.Sprintf("Forge development release candidate\nRevision: %s\nToolchain: %s\nTarget: %s/%s\nPython 3.10+ with SQLite is required. kubectl is optional for plan-only deployment.\nNo cluster apply, signing, or stable release is implied.\n", revision, toolchain, t.os, t.arch))
+		files["RELEASE-INFO.txt"] = []byte(fmt.Sprintf("Forge release candidate\nVersion: %s\nRevision: %s\nToolchain: %s\nTarget: %s/%s\nPython 3.10+ with SQLite is required. kubectl is optional for plan-only deployment.\nNo cluster apply, signing, or stable release is implied.\n", version, revision, toolchain, t.os, t.arch))
 		if files[sbomName], err = sbom(t, revision, time.Unix(seconds, 0), bin, data); err != nil {
 			return err
 		}

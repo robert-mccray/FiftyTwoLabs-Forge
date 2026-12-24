@@ -69,3 +69,13 @@ func TestBuildEnv(t *testing.T) {
 		t.Fatal("unexpected overrides")
 	}
 }
+
+func TestVersionMatchesForge(t *testing.T) {
+	source, err := os.ReadFile("../forge/main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "const version = \"" + version + "\"\n"; !strings.Contains(strings.ReplaceAll(string(source), "\r\n", "\n"), want) {
+		t.Errorf("cmd/forge/main.go does not contain %s", want)
+	}
+}

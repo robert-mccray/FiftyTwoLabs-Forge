@@ -14,7 +14,9 @@ import zipfile
 TARGETS = [(os_name, arch) for os_name in ('linux', 'windows') for arch in ('amd64', 'arm64')]
 NOTICES = ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'docs/licenses/go-BSD-3-Clause.txt',
            'docs/licenses/go-PATENTS.txt', 'docs/licenses/go-stdlib-notices.txt',
-           'docs/licenses/go-cmp-BSD-3-Clause.txt', 'docs/licenses/jsonschema-go-MIT.txt']
+           'docs/licenses/go-cmp-BSD-3-Clause.txt', 'docs/licenses/jsonschema-go-MIT.txt',
+           'docs/licenses/unicode-LICENSE-V3.txt']
+VERSION = '1.0.0-rc.1'
 SBOM = 'SBOM.spdx.json'
 SCANNER = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0'
 NAMES = {f'forge-{os_name}-{arch}.zip' for os_name, arch in TARGETS}
@@ -26,12 +28,27 @@ def require(condition, message):
 
 
 def verify_sbom(sbom, content, binary, revision, name):
-    require(sbom['spdxVersion'] == 'SPDX-2.3', f'unexpected SBOM format: {name}')
-    components = {(package['name'], package['versionInfo']) for package in sbom['packages']}
-    require(components == {('FiftyTwoLabs-Forge', revision), ('stdlib', '1.27.5')}, f'unexpected SBOM components: {name}')
+    os_name, arch = name.removeprefix('forge-').removesuffix('.zip').split('-')
+    digest = hashlib.sha256(content).hexdigest()
+    require(sbom['spdxVersion'] == 'SPDX-2.3' and sbom['dataLicense'] == 'CC0-1.0', f'unexpected SBOM format: {name}')
+    components = {(package['SPDXID'], package.get('versionInfo'), package['licenseDeclared']) for package in sbom['packages']}
+    expected = {('SPDXRef-Package-forge', VERSION, 'Apache-2.0'), ('SPDXRef-Package-go-stdlib', '1.27.5', 'BSD-3-Clause'),
+                ('SPDXRef-Package-unicode', '17.0.0', 'Unicode-3.0')}
+    contained = {('SPDXRef-Package-go-stdlib', 'CONTAINS', 'SPDXRef-Package-unicode')}
+    if os_name == 'windows':
+        expected.add(('SPDXRef-Package-cldr', None, 'Unicode-3.0'))
+        contained.add(('SPDXRef-Package-go-stdlib', 'CONTAINS', 'SPDXRef-Package-cldr'))
+    require(len(sbom['packages']) == len(expected) and components == expected, f'unexpected SBOM components: {name}')
+    relationships = {(r['spdxElementId'], r['relationshipType'], r['relatedSpdxElement']) for r in sbom['relationships']}
+    require(relationships == contained | {
+        ('SPDXRef-DOCUMENT', 'DESCRIBES', 'SPDXRef-Package-forge'),
+        ('SPDXRef-File-binary', 'GENERATED_FROM', 'SPDXRef-Package-forge'),
+        ('SPDXRef-File-binary', 'STATIC_LINK', 'SPDXRef-Package-go-stdlib')}, f'unexpected SBOM relationships: {name}')
     require(len(sbom['files']) == 1 and sbom['files'][0]['fileName'] == f'./{binary}', f'unexpected SBOM files: {name}')
     digests = {entry['algorithm']: entry['checksumValue'] for entry in sbom['files'][0]['checksums']}
-    require(digests.get('SHA256') == hashlib.sha256(content).hexdigest(), f'SBOM describes another binary: {name}')
+    # SPDX 2.3 requires the SHA-1; it is not relied on.
+    require(digests == {'SHA256': digest, 'SHA1': hashlib.sha1(content).hexdigest()}, f'SBOM describes another binary: {name}')
+    require(sbom['documentNamespace'].endswith(f'/spdx/{revision}/{os_name}-{arch}-{digest}'), f'unexpected SBOM namespace: {name}')
 
 
 def verify(directory):
@@ -60,7 +77,7 @@ def verify(directory):
             for entry, content in notices.items():
                 require(archive.read(entry) == content, f'changed notice {entry}: {name}')
             info = archive.read('RELEASE-INFO.txt').decode('utf-8').splitlines()
-            require(f'Revision: {revision}' in info and 'Toolchain: go1.27.5' in info and f'Target: {os_name}/{arch}' in info, f'wrong release metadata: {name}')
+            require(f'Version: {VERSION}' in info and f'Revision: {revision}' in info and 'Toolchain: go1.27.5' in info and f'Target: {os_name}/{arch}' in info, f'wrong release metadata: {name}')
             require(archive.getinfo(binary).file_size > 0 and archive.getinfo(binary).external_attr >> 16 & stat.S_IXUSR, f'missing executable mode: {name}')
             verify_sbom(json.loads(archive.read(SBOM)), archive.read(binary), binary, revision, name)
     print('Verified four archive checksums, exact members, committed notices, source revision and SBOMs.')
@@ -93,7 +110,7 @@ def smoke(directory):
         exe.chmod(0o755)
         env = dict(os.environ, FORGE_HOME=str(root / 'unused-state'))
         version = subprocess.check_output([str(exe), 'version'], env=env, text=True, timeout=30).strip()
-        require(version == '1.0.0-dev', f'unexpected development version: {version}')
+        require(version == VERSION, f'unexpected version: {version}')
         doctor = json.loads(subprocess.check_output([str(exe), 'doctor'], env=env, text=True, timeout=45))
         require(doctor['forge'] == version and doctor['os'] == os_name and doctor['architecture'] == arch and doctor['state_inspected'] is False, 'unexpected doctor metadata')
         require(not (root / 'unused-state').exists(), 'doctor created state')
