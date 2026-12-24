@@ -195,6 +195,8 @@ Use explicit error codes and bounded pagination. Persist request IDs to support 
 
 Test tiers: unit, contract, integration, end-to-end, security, upgrade and rollback. Evaluate dependencies for provenance and compatibility and scan release artifacts before publication. Record test scope, version, measurements and known limitations. A skipped or missing required check cannot pass a release gate. No compliance, production performance, or availability claims are implied.
 
+The maintainer decided on 2026-12-24 that v1.0 covers the outcomes of the built-in fixture only. Scanner results as Forge evidence, metrics and dashboards move to v1.1, and `deploy apply` was already moved to a later release. Forge's own source and release files are scanned in CI.
+
 ## 10. Architectural decisions to evaluate
 - Go-first CLI and core; Python for approved verification adapters.
 - SQLite local state and versioned evidence files first; distributed state only when justified by measured requirements.

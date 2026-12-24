@@ -6,10 +6,9 @@ Forge is a local-first internal developer platform for repeatable engineering wo
 
 ## Quickstart
 
-Requirements: Go 1.27.5+ and Python 3.10+ with its standard SQLite library. No cloud account, paid infrastructure, Docker or Kubernetes is needed for the sample. Use a trusted local environment. Build on Windows or Linux:
+First [install Forge](docs/INSTALL.md) from a release archive. You need Python 3.10+ with its standard SQLite library. No cloud account, paid infrastructure, Docker or Kubernetes is needed for the sample. Use a trusted local environment. In the folder with the program, run:
 
 ```sh
-go build -o forge ./cmd/forge
 ./forge version
 ./forge doctor
 ./forge project init --dir demo --name sample-api --owner sample-team
@@ -20,12 +19,16 @@ go build -o forge ./cmd/forge
 ./forge status
 ```
 
-On Windows PowerShell build with `go build -o forge.exe ./cmd/forge` and use `./forge.exe` in place of `./forge`. The project destination must not already exist. Run `go test ./...` and `go vet ./...` from the repository root. To export evidence, copy the run ID from the verify response:
+On Windows PowerShell, use `./forge.exe` in place of `./forge`. The project destination must not already exist. The guide also covers [upgrading, removing and known limits](docs/INSTALL.md#upgrade). To export evidence, copy the run ID from the verify response:
 
 ```sh
 ./forge evidence show --id RUN_ID
 ./forge evidence export --id RUN_ID --sanitized
 ```
+
+### Build from source
+
+With Go 1.27.5 or later, run `go build -o forge ./cmd/forge` from the repository root, or `go build -o forge.exe ./cmd/forge` on Windows. Run `go test ./...` and `go vet ./...` to check a change.
 
 ### CLI diagnostics and exit codes
 
@@ -57,7 +60,7 @@ The fixture tests the health endpoint and missing endpoint on loopback, then mea
 - Container instructions are examples; Kubernetes apply, scanners, monitoring, complete evidence contracts and a stable release are pending. No cloud operations are implemented.
 - This is not a sandbox for hostile source, not an independent security audit, and not a claim of production readiness. Keep the state directory private.
 
-See [foundation notes](docs/v1-foundation.md) and the architecture docs. Release review is pending.
+See the [foundation notes](docs/v1-foundation.md) and the architecture docs. Report security problems as the [security policy](SECURITY.md) describes.
 
 ## License
 
@@ -81,4 +84,4 @@ go run ./cmd/forge-release --out dist/release-b
 python tests/release/verify.py dist/release-a --compare dist/release-b --scan --smoke
 ```
 
-Create the `dist` parent directory first; each output directory must be new. Four unsigned ZIPs target Windows/Linux on amd64/arm64, with `SHA256SUMS`, the exact committed license and notices, source revision and toolchain metadata, and `SBOM.spdx.json`, an SPDX 2.3 bill of materials for the binary. The build uses a fresh local clone of the commit, ignores user and system Git settings, and compares every source file with the commit, so ignored files, hooks and filters cannot change it. It refuses Git older than 2.32, a dirty checkout, missing license, unexpected binary metadata or an existing destination. On failure the partial output is left in place without a completed checksum manifest; use a new directory for another attempt. CI rebuilds on Ubuntu and compares hashes. With the *same* archives it then follows the whole quickstart on Linux and Windows, on amd64 and arm64, and checks that data from the published `1.0.0-rc.1` still works. A separate job plans a deployment against an empty, disposable Kind cluster and checks that nothing is created. Python with SQLite remains a separate prerequisite. The release workflow uploads short-lived CI artifacts only, never tags or publishes a GitHub release. Reproducibility is checked under the same runner/toolchain and checkout; it is not a signing or cross-host reproducibility promise. `--scan` runs `govulncheck` on the four binaries taken from the archives, as CI does; it needs network access and finds only vulnerabilities known on that day. Maintainer approval to publish remains a release gate. `deploy apply` is outside v1.0.
+Create the `dist` parent directory first; each output directory must be new. Four unsigned ZIPs target Windows/Linux on amd64/arm64, with `SHA256SUMS`, the exact committed license and notices, source revision and toolchain metadata, and `SBOM.spdx.json`, an SPDX 2.3 bill of materials for the binary. The build uses a fresh local clone of the commit, ignores user and system Git settings, and compares every source file with the commit, so ignored files, hooks and filters cannot change it. It refuses Git older than 2.32, a dirty checkout, missing license, unexpected binary metadata or an existing destination. On failure the partial output is left in place without a completed checksum manifest; use a new directory for another attempt. CI rebuilds on Ubuntu and compares hashes. With the *same* archives it then follows the whole quickstart on Linux and Windows, on amd64 and arm64, and checks that data from the published `1.0.0-rc.1` still works. A separate job plans a deployment against an empty, disposable Kind cluster and checks that nothing is created. Python with SQLite remains a separate prerequisite. On `main`, after all other jobs pass, a separate job creates GitHub attestations for the archives and checksums, and verifies them. Only that job may write attestations or request an identity token. The release workflow uploads short-lived CI artifacts only, never tags or publishes a GitHub release. Reproducibility is checked under the same runner/toolchain and checkout; it is not a signing or cross-host reproducibility promise. `--scan` runs `govulncheck` on the four binaries taken from the archives, as CI does; it needs network access and finds only vulnerabilities known on that day. Maintainer approval to publish remains a release gate. `deploy apply` is outside v1.0.

@@ -1,5 +1,18 @@
 # Security
 
-This is development-stage software for trusted local operators. Do not use it to execute untrusted code or provision production resources. Keep state private and review exports before publishing.
+## Supported versions
 
-Report potential vulnerabilities privately using the repository owner's contact mechanism or GitHub private vulnerability reporting if enabled. Do not include credentials, raw findings, or customer data in public issues. No supported stable releases exist yet.
+| Version | Security fixes |
+|---|---|
+| Latest release or pre-release | Yes, in a new version |
+| Anything older, or built from a branch | No; upgrade first |
+
+## Report a problem
+
+Please report privately, not in a public issue: open the repository's **Security** tab and select [**Report a vulnerability**](https://github.com/robert-mccray/FiftyTwoLabs-Forge/security/advisories/new). Say which version you use, what happens and how to reproduce it. Use made-up data, and leave out credentials, raw logs and personal data.
+
+One person maintains this project, so there is no guaranteed response time.
+
+## What Forge protects, and what it does not
+
+Forge is for one trusted person on their own computer. It runs only its built-in sample, never commands from a project file. It is not a sandbox: do not use it with untrusted code or for production resources. Keep the data folder private, and read an export before you share it.
