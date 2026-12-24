@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A guide to installing, upgrading and removing Forge, and a clearer security policy.
 - The release build refuses Git older than 2.32.
 
 ## 1.0.0-rc.1 (pre-release, 2026-12-24)

@@ -6,10 +6,9 @@ Forge is a local-first internal developer platform for repeatable engineering wo
 
 ## Quickstart
 
-Requirements: Go 1.27.5+ and Python 3.10+ with its standard SQLite library. No cloud account, paid infrastructure, Docker or Kubernetes is needed for the sample. Use a trusted local environment. Build on Windows or Linux:
+First [install Forge](docs/INSTALL.md) from a release archive. You need Python 3.10+ with its standard SQLite library. No cloud account, paid infrastructure, Docker or Kubernetes is needed for the sample. Use a trusted local environment. In the folder with the program, run:
 
 ```sh
-go build -o forge ./cmd/forge
 ./forge version
 ./forge doctor
 ./forge project init --dir demo --name sample-api --owner sample-team
@@ -20,12 +19,16 @@ go build -o forge ./cmd/forge
 ./forge status
 ```
 
-On Windows PowerShell build with `go build -o forge.exe ./cmd/forge` and use `./forge.exe` in place of `./forge`. The project destination must not already exist. Run `go test ./...` and `go vet ./...` from the repository root. To export evidence, copy the run ID from the verify response:
+On Windows PowerShell, use `./forge.exe` in place of `./forge`. The project destination must not already exist. The guide also covers [upgrading, removing and known limits](docs/INSTALL.md#upgrade). To export evidence, copy the run ID from the verify response:
 
 ```sh
 ./forge evidence show --id RUN_ID
 ./forge evidence export --id RUN_ID --sanitized
 ```
+
+### Build from source
+
+With Go 1.27.5 or later, run `go build -o forge ./cmd/forge` from the repository root, or `go build -o forge.exe ./cmd/forge` on Windows. Run `go test ./...` and `go vet ./...` to check a change.
 
 ### CLI diagnostics and exit codes
 
@@ -57,7 +60,7 @@ The fixture tests the health endpoint and missing endpoint on loopback, then mea
 - Container instructions are examples; Kubernetes apply, scanners, monitoring, complete evidence contracts and a stable release are pending. No cloud operations are implemented.
 - This is not a sandbox for hostile source, not an independent security audit, and not a claim of production readiness. Keep the state directory private.
 
-See [foundation notes](docs/v1-foundation.md) and the architecture docs. Release review is pending.
+See the [foundation notes](docs/v1-foundation.md) and the architecture docs. Report security problems as the [security policy](SECURITY.md) describes.
 
 ## License
 
