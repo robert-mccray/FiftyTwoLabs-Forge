@@ -52,3 +52,13 @@
 - **Follow-up on `fix/claude-7-git-minimum`:** the build refuses Git older than 2.32, which would silently ignore the isolation settings. Codex's review found that the first version checked too late, after `git status`. The check now comes before every other Git command, and a stand-in Git in the tests records the calls.
 - **SPDX schema, on `test/claude-7-spdx-schema`:** `TestSBOMMatchesSPDXSchema` checks the bill of materials for all four targets against the official SPDX 2.3 schema, with the existing test-only validator. The schema checks structure, not whether identifiers exist or licenses are valid; `verify.py` checks the exact components and relationships.
 - **Open:** builds from `main` still report `1.0.0-rc.1`, so a development build looks like the pre-release; the next version needs a maintainer decision.
+
+## Archive tests for v1.0.0
+
+The maintainer approved a checklist for the stable release on 2026-12-24; the issue lists all eight items. This change covers four of them, on `test/claude-7-archive-quickstart` from `dd2e44a`:
+
+- **Quickstart from the archives:** `verify.py --smoke` now follows the README's quickstart with the native archive, outside the repository, and checks that the sanitized export does not name the service, owner or path.
+- **arm64:** the smoke job also runs on `ubuntu-24.04-arm` and `windows-11-arm`.
+- **Upgrade:** `--upgrade-from` creates data with the published `1.0.0-rc.1` archive, whose checksums are pinned, and compares what the new build reads.
+- **Real cluster:** a separate job creates an empty Kind cluster named `forge-local`, runs `deploy plan`, asks the API server to check the planned resources without storing them, compares the cluster before and after, and deletes it. The maintainer approved this for CI only.
+- **Limits:** the job uses the Kind and kubectl versions of the GitHub image, so they change with it. The dry run uses the `default` namespace, because the planned one does not exist.
