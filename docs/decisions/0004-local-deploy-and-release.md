@@ -1,6 +1,6 @@
 # ADR 0004: Local deployment plan and release artifacts
 
-Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is merged in PR #24. Part 2 is implemented in PRs #27–29; release hardening and final RC review remain open. **The maintainer decided on 2026-12-23 that part 3, `apply`, is not in v1.0.**
+Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is merged in PR #24. Part 2 is implemented in PRs #27–29; the maintainer published v1.0.0-rc.1 at `33f8761` after independent RC review. PR #31 resolved the prior release P2 findings. Further hardening and stable-release review remain open. **The maintainer decided on 2026-12-23 that part 3, `apply`, is not in v1.0.**
 
 ## Problem
 
@@ -67,6 +67,5 @@ On Windows and Linux, with a stand-in for `kubectl`: every refusal above, one at
 
 ## Open before a stable release
 
-- Issue #22 adds the license files. The release build depends on it.
-- Issue #18 is merged or explicitly deferred.
-- SPDX SBOM and packaged binary scans were added in #29. Prior independent review identified two P2 release gates: ambient Git hook/filter isolation in local build checkout and packaging the applicable Unicode 17 notice. Disposition both and verify the exact RC head before public release.
+- Issue #22 licensing and #18 interrupted-run recovery are integrated. SPDX SBOM and packaged binary scans were added in #29. #31 resolved the prior P2 ambient Git hook/filter and Unicode 17 notice findings for the RC.
+- Claude retains minimum supported Git enforcement and SPDX schema-validation follow-ups; verify a fresh candidate and require separate maintainer publication approval for stable release. ARM64 runtime coverage and signing remain limitations; no live apply or production-readiness claim.
