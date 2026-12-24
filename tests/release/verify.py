@@ -16,7 +16,7 @@ NOTICES = ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'docs/licenses/go-BSD-
            'docs/licenses/go-PATENTS.txt', 'docs/licenses/go-stdlib-notices.txt',
            'docs/licenses/go-cmp-BSD-3-Clause.txt', 'docs/licenses/jsonschema-go-MIT.txt',
            'docs/licenses/unicode-LICENSE-V3.txt']
-VERSION = '1.0.0-rc.1'
+VERSION = '1.0.0'
 SBOM = 'SBOM.spdx.json'
 SCANNER = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0'
 # The checksums of the published release, so that a replaced file is refused.

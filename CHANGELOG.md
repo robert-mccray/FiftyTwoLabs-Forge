@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 1.0.0
+
+- The program works the same as in 1.0.0-rc.1; only its version number changed.
 - A guide to installing, upgrading and removing Forge, and a clearer security policy.
 - GitHub attestations for release files built from `main`.
 - The release build refuses Git older than 2.32.

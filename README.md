@@ -2,7 +2,7 @@
 
 **Build. Verify. Operate.**
 
-Forge is a local-first internal developer platform for repeatable engineering workflows. The current version is a release candidate, [`1.0.0-rc.1`](https://github.com/robert-mccray/FiftyTwoLabs-Forge/releases/tag/v1.0.0-rc.1), published as a pre-release. It is not a stable v1.0.0.
+Forge is a local-first internal developer platform for repeatable engineering workflows. The current version is 1.0.0. Published versions are on the [releases page](https://github.com/robert-mccray/FiftyTwoLabs-Forge/releases).
 
 ## Quickstart
 

@@ -21,7 +21,7 @@ import (
 
 const (
 	toolchain = "go1.27.5"
-	version   = "1.0.0-rc.1" // the same as in cmd/forge; a test compares them
+	version   = "1.0.0" // the same as in cmd/forge; a test compares them
 )
 
 type target struct{ os, arch string }
