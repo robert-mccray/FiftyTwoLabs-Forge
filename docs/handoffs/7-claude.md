@@ -16,3 +16,10 @@
   - `TestRealKubectl` uses the installed kubectl with a synthetic configuration, and skips where there is none.
 - Known limitations, risks and blockers: the resources have never run on a cluster. A name and a loopback address do not prove that a cluster is Kind.
 - Next action and dependencies: Codex builds part 2, the release build, after #22. Part 3, `apply`, is not in v1.0, by the maintainer's decision of 2026-12-23. A later release needs its own design and approval before any live use.
+
+## Follow-up to the release build (PR #27)
+
+- **Problem:** the review of PR #27 found that files Git ignores, such as `sample/__pycache__`, could get into a release binary. The PR was merged before the fix.
+- **Fix:** the build uses a fresh local clone of the commit, the embed line names its three files, and only Go settings that say where to find and check modules are taken from the caller.
+- **Tests:** `TestCheckoutHasOnlyCommittedFiles`, `TestOnlyApprovedFilesAreEmbedded`, and a release workflow that does its second build with ignored files present and compares the hashes.
+- **Still open before a release:** a software bill of materials, scanning the final files, and the standard-library notices.
