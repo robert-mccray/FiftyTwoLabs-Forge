@@ -151,3 +151,16 @@ The README file says, "The software is in public domain.
 You can use the software without any obligation."
 
 This code is a simplified version of the original.
+
+------------------------------------------------------------------------------
+Unicode data
+  src/unicode/tables.go
+  src/time/zoneinfo_abbrs_windows.go
+
+These files are generated from Unicode data. Their only statements about it are:
+
+Version is the Unicode edition from which the tables are derived.
+Based on information from https://raw.githubusercontent.com/unicode-org/cldr/main/common/supplemental/windowsZones.xml
+
+The first uses the Unicode Character Database 17.0.0. The second is compiled
+only for Windows. The Unicode terms are in unicode-LICENSE-V3.txt.

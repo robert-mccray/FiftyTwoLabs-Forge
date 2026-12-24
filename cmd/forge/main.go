@@ -28,7 +28,7 @@ import (
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/storage"
 )
 
-const version = "1.0.0-dev"
+const version = "1.0.0-rc.1"
 const usage = `Forge - local-first engineering platform
   forge help | --help | -h
   forge version

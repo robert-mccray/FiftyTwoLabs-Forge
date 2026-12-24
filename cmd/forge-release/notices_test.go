@@ -11,13 +11,13 @@ import (
 )
 
 var (
-	otherNotice = regexp.MustCompile(`(?i)copyright.*[0-9]{4}|\bpublic domain\b`)
+	otherNotice = regexp.MustCompile(`(?i)copyright.*[0-9]{4}|\bpublic domain\b|unicode edition|unicode\.org|unicode-org`)
 	goNotice    = regexp.MustCompile(`^(Portions )?Copyright (\(c\) )?[0-9]{4}(-[0-9]{4})? The Go Authors\. All rights reserved\.$`)
 	marker      = regexp.MustCompile(`^\s*(//|/\*)?\s*`)
 )
 
 // Every standard library file that is compiled into a release and carries someone
-// else's notice must be listed, with that notice. This fails when a new import or
+// else's notice, or names Unicode as its source, must be listed with that line. This fails when a new import or
 // a new Go version brings in another one.
 func TestStandardLibraryNotices(t *testing.T) {
 	if runtime.Version() != toolchain {
