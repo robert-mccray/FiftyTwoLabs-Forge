@@ -100,6 +100,10 @@ func build(dest string) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
+	source := filepath.Join(tmp, "source")
+	if err := checkout(".", source, revision); err != nil {
+		return err
+	}
 	sums := map[string][32]byte{}
 	for _, t := range targets {
 		bin := "forge"
@@ -108,6 +112,7 @@ func build(dest string) error {
 		}
 		binary := filepath.Join(tmp, bin)
 		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=true", "-mod=readonly", "-o", binary, "./cmd/forge")
+		cmd.Dir = source
 		cmd.Env = buildEnv(os.Environ(), t)
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
@@ -160,14 +165,35 @@ func build(dest string) error {
 	return writeNew(filepath.Join(dest, "SHA256SUMS"), []byte(manifest.String()))
 }
 
+// checkout copies one commit into a new directory. Building there means that only
+// committed files can reach a binary. Git status does not report ignored files,
+// so a clean working directory is not enough.
+func checkout(repo, dir, revision string) error {
+	// No templates means no hooks, and line endings do not depend on the system.
+	if _, err := git("clone", "--quiet", "--no-checkout", "--template=", "--config", "core.autocrlf=false", "--config", "core.eol=lf", "--", repo, dir); err != nil {
+		return err
+	}
+	_, err := git("-C", dir, "checkout", "--quiet", "--detach", revision)
+	return err
+}
+
+// inherited are the Go settings a build may take from its caller. They say where
+// Go finds and checks modules, not what it builds.
+var inherited = map[string]bool{
+	"GOROOT": true, "GOPATH": true, "GOCACHE": true, "GOMODCACHE": true, "GOTMPDIR": true,
+	"GOPROXY": true, "GOSUMDB": true, "GONOSUMDB": true, "GOPRIVATE": true, "GONOPROXY": true,
+}
+
 func buildEnv(in []string, t target) []string {
-	overrides := map[string]string{"GOOS": t.os, "GOARCH": t.arch, "CGO_ENABLED": "0", "GOFLAGS": "", "GOTOOLCHAIN": "local", "GOEXPERIMENT": "", "GOAMD64": "v1", "GOARM64": "v8.0", "GOENV": "off"}
+	overrides := map[string]string{"GOOS": t.os, "GOARCH": t.arch, "CGO_ENABLED": "0", "GOFLAGS": "", "GOTOOLCHAIN": "local", "GOEXPERIMENT": "", "GOWORK": "off", "GOAMD64": "v1", "GOARM64": "v8.0", "GOENV": "off"}
 	out := []string{}
 	for _, pair := range in {
 		key, _, _ := strings.Cut(pair, "=")
-		if _, ok := overrides[strings.ToUpper(key)]; !ok {
-			out = append(out, pair)
+		key = strings.ToUpper(key)
+		if _, ok := overrides[key]; ok || (strings.HasPrefix(key, "GO") && !inherited[key]) {
+			continue
 		}
+		out = append(out, pair)
 	}
 	for k, v := range overrides {
 		out = append(out, k+"="+v)

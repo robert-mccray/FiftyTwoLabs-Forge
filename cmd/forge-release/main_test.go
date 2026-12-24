@@ -56,10 +56,60 @@ func TestNoOverwrite(t *testing.T) {
 		t.Fatal("changed", err)
 	}
 }
+
+// A release must hold only committed files, even from a shallow, detached
+// checkout like the one in CI.
+func TestCheckoutHasOnlyCommittedFiles(t *testing.T) {
+	origin, shallow, clean := t.TempDir(), filepath.Join(t.TempDir(), "shallow"), filepath.Join(t.TempDir(), "clean")
+	write := func(dir, name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := git(args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	commit := func() {
+		run("-C", origin, "add", ".")
+		run("-C", origin, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "test")
+	}
+	run("init", "--quiet", origin)
+	write(origin, ".gitignore", "*.pyc\n")
+	commit()
+	write(origin, "app.py", "committed\n")
+	commit()
+	run("clone", "--quiet", "--depth=1", "file:///"+strings.TrimPrefix(filepath.ToSlash(origin), "/"), shallow)
+	revision := run("-C", shallow, "rev-parse", "HEAD")
+	run("-C", shallow, "checkout", "--quiet", "--detach")
+	write(shallow, "app.pyc", "ignored")
+	if status := run("-C", shallow, "status", "--porcelain"); status != "" {
+		t.Fatalf("the ignored file is reported, so this test proves nothing: %s", status)
+	}
+
+	if err := checkout(shallow, clean, revision); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(filepath.Join(clean, "app.py")); err != nil || string(raw) != "committed\n" {
+		t.Errorf("committed file: %q, %v", raw, err)
+	}
+	if _, err := os.Stat(filepath.Join(clean, "app.pyc")); !os.IsNotExist(err) {
+		t.Errorf("ignored file was copied: %v", err)
+	}
+	if got := run("-C", clean, "rev-parse", "HEAD"); got != revision {
+		t.Errorf("built %s, want %s", got, revision)
+	}
+}
+
 func TestBuildEnv(t *testing.T) {
-	e := buildEnv([]string{"goos=bad", "GOFLAGS=-tags=bad", "CGO_ENABLED=1", "GOENV=custom", "PATH=x"}, target{"linux", "arm64"})
+	e := buildEnv([]string{"goos=bad", "GOFLAGS=-tags=bad", "CGO_ENABLED=1", "GOENV=custom", "GOFIPS140=bad", "GOWORK=bad", "GOPROXY=proxy", "GOSUMDB=sums", "PATH=x"}, target{"linux", "arm64"})
 	s := strings.Join(e, "\n")
-	for _, want := range []string{"GOOS=linux", "GOARCH=arm64", "CGO_ENABLED=0", "GOENV=off", "PATH=x"} {
+	for _, want := range []string{"GOOS=linux", "GOARCH=arm64", "CGO_ENABLED=0", "GOENV=off", "GOWORK=off", "GOPROXY=proxy", "GOSUMDB=sums", "PATH=x"} {
 		if !strings.Contains(s, want) {
 			t.Fatal(want)
 		}

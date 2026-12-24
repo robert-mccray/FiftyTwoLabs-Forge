@@ -14,7 +14,10 @@ import (
 	"github.com/robert-mccray/FiftyTwoLabs-Forge/internal/catalog"
 )
 
-//go:embed sample/*
+// Naming each file keeps out local leftovers such as __pycache__, which a
+// pattern would include and Git does not report.
+//
+//go:embed sample/app.py sample/test_app.py sample/Dockerfile
 var bundled embed.FS
 
 var files = []string{"app.py", "test_app.py", "Dockerfile"}

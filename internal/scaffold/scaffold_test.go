@@ -49,6 +49,21 @@ func TestInitCreatesApprovedFilesAndStableFingerprint(t *testing.T) {
 	}
 }
 
+func TestOnlyApprovedFilesAreEmbedded(t *testing.T) {
+	entries, err := bundled.ReadDir("sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != len(files) {
+		t.Errorf("embedded %v, want only %v", entries, files)
+	}
+	for _, name := range files {
+		if len(Source(name)) == 0 {
+			t.Errorf("%s is empty", name)
+		}
+	}
+}
+
 func TestInitRefusesExistingAndInvalidPaths(t *testing.T) {
 	parent := t.TempDir()
 	existing := filepath.Join(parent, "existing")
