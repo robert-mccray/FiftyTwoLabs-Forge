@@ -34,3 +34,13 @@
 - **Checks that the new checks fail when they should:** a binary built with Go 1.23.12 is reported by the scan; a missing notice line or file name fails the test; a bill of materials from another archive is refused.
 - **Limits:** the notices test looks for copyright and public-domain wording, so it does not cover data without such a line, such as the Unicode tables. This is not legal advice. The scan knows only the vulnerabilities published on the day it runs.
 - **Still open before a release:** independent review, and the maintainer's approval to publish.
+
+## Version 1.0.0-rc.1 and the fixes from Codex's review
+
+- **Branch and base:** `feat/claude-7-rc1`, from `e9c7bb1` (PR #30 merged).
+- **Finding on PR #28 (Git hooks and filters):** all Git calls of the build, and those Go makes, now ignore user and system configuration, the default attributes file and every `GIT_*` variable. The clone has hooks turned off. `verifySource` then compares every file with the commit, byte for byte, so the result does not depend on that isolation.
+- **Finding on PR #29 (Unicode data):** archives carry the Unicode License V3, and the bill of materials lists the Unicode Character Database 17.0.0, plus the CLDR time zone names on Windows. The license text comes from the `unicode-org/icu` repository. `verify.py` now checks components, licenses, relationships, both digests and the namespace.
+- **Version:** `1.0.0-rc.1` in `cmd/forge` and `cmd/forge-release`; a test compares them. Evidence v1 and its schema are unchanged.
+- **Checks on Linux amd64, Go 1.27.5:** all Go tests; vet for Linux, Windows and darwin; tidy, module verification and the source scan; the binary scan and native smoke test; `spdx-tools` 0.8.3 on all four documents, by hand. A build with a synthetic hook, filter and attributes file set for the user gave the same archives as a clean build.
+- **Limits:** the isolation needs Git 2.32 or later; with an older Git, only the comparison protects the build. Someone who controls the machine, the Go toolchain or Git itself can still change a build. The archives are unsigned, and arm64 is not run.
+- **Still open before a release:** Codex's review of this change, and the maintainer's approval to merge, tag and publish.
