@@ -1,19 +1,21 @@
 # Engineering roadmap
 
-This queue is a plan, not shipped functionality. PR #1 delivered the initial development foundation; gap-check existing code before implementing remaining work. Issue #2 owns CLI/CI hardening; issue #3 owns contract schemas, fixtures, tests and the narrowly coordinated test-only dependency exception. Issues are authoritative for live status and ownership. Complete independent tasks in parallel; do not start blocked tasks.
+The GitHub issue queue is authoritative for live status and ownership. This snapshot is based on main `c3c8132` and its merged PRs. Claim only unblocked tasks, use isolated worktrees, and coordinate shared files before editing.
 
-| Priority | Issue | Proposed owner | Dependencies |
+| Priority | Issue | Owner/status | Dependencies / next step |
 |---|---|---|---|
-| P0 | [Bootstrap Go CLI and CI foundation](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/2) | Codex | None; other lanes must not edit these files. |
-| P0 | [Define versioned service and adapter contracts](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/3) | Claude | None; publish contract PR before schema-consuming work. |
-| P1 | [Implement registry and SQLite persistence](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/4) | Codex (completed) | CLI foundation and contracts |
-| P1 | [Implement bounded verification executor and evidence](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/5) | Claude (completed) | Contracts; agree catalog integration |
-| P2 | [Scaffold synthetic service and verify end-to-end](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/6) | Codex | Registry and executor |
-| P1 | [Recover interrupted verification runs](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/18) | Claude | Registry and executor; coordinated lifecycle design and review |
-| P2 | [Optional local deploy and release candidate](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/7) | Unassigned | End-to-end verification; resolve or explicitly disposition #18 before stable release; owner approval for live cluster |
+| P0 | [CLI and CI foundation](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/2) | Codex — complete | Merged #9 |
+| P0 | [Versioned service and adapter contracts](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/3) | Claude — complete | Merged #10 |
+| P0 | [Go security toolchain](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/11) | Codex — complete | Go 1.27.5 minimum; merged #12 |
+| P1 | [Registry and SQLite persistence](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/4) | Codex — complete | Merged #16; schema 2/backup compatibility |
+| P1 | [Bounded verification executor and evidence](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/5) | Claude — complete | Merged #13/#14 |
+| P2 | [Scaffold and end-to-end verification](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/6) | Codex — complete | Merged #20 |
+| P1 | [Interrupted-run recovery](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/18) | Claude — complete, independently reviewed #19 | Legacy runs not recoverable; local-disk ownership only |
+| P2 | [Apache-2.0 licensing](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/22) | Codex — complete | Merged #23; release notices reviewed separately |
+| P2 | [Optional local deploy and release candidate](https://github.com/robert-mccray/FiftyTwoLabs-Forge/issues/7) | Claude: deploy and release hardening/version; Codex: build, independent review and integration | Plan-only #24; release #27–29; disposition P2 Git isolation/Unicode notice, then RC verification and publication approval |
 
 ## Release gates
-- Review and integrate shared agent setup first.
-- Claim only unblocked tasks; verify scope against current code.
-- Integrate through approved PRs, rerun relevant checks, and record evidence and limitations.
-- No live resource changes without specific approval.
+- Maintain approved scope: `deploy apply` is after v1.0; no live cluster action without specific approval.
+- Review fixes against exact commits, run source, packaging, SBOM, binary scans and native smoke gates, record precise evidence and limitations. ARM64 is cross-built only; no production claims.
+- Prepare the RC version as an approved PR; maintainer approves merge, tag and release publication separately. CI uploads unsigned time-limited artifacts only.
+- See [project state](PROJECT-STATE.md) and [ADR 0004](decisions/0004-local-deploy-and-release.md) for current outstanding gates.

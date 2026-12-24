@@ -1,24 +1,31 @@
-# Project state
+# Project state — release readiness
 
-Updated 2026-12-23 after maintainer-authorized integration of PRs #9, #10 and #12. Main merge commit `694c6d0ae55453d6b6df4e0fc444a2879d0b10a9`; exact tested tree `72207bfbdff469383b518cfb3202ae3dbb77c3e0`. Issues #2, #3 and #11 are complete and closed.
+Reviewed 2026-12-23 against `main` at `c3c8132a229b26b7646a4117bcbcf7aa2beac952` (tree `25ef50f8e4cf2ee2b4417885370db7bc70fd1ccc`). This snapshot records observed implementation and outstanding release gates; live issue/PR status on GitHub remains authoritative. The CLI is still `1.0.0-dev`. No public release or tag is implied.
 
-The maintainer subsequently approved PRs #13/#14/#15; main `93c5ba0730edd819e4f024b6423c97abdacac93b` includes the executor and CLI integration and Unix group lifetime fix. Issue #5 is completed and closed.
+## Integrated milestones
 
-The maintainer then approved PR #16; main `7142c24e553f5f86b4870773051065e5c2c16a2d` contains registry/storage enforcement, SQLite schema 2 migration and coordinated doctor diagnostic. Exact tested tree `c443e6559c6bbfec67fab7edea5b4611ce7e0783`. Issue #4 is complete and closed. PR #17 was closed as superseded.
+| Issue | Result | Integrated PRs |
+|---|---|---|
+| #2, #3, #11 | CLI/CI, versioned contracts, approved Go 1.27.5 minimum and test-only validator | #9, #10, #12 |
+| #5 | Bounded executor and CLI, Unix group-lifetime fix | #13, #14, #15 |
+| #4 | Validated registry, SQLite schema 2 transactional migration with verified private v1 backup | #16 |
+| #6 | Pinned-root sample scaffold, template validation and executable lifecycle tests | #20 |
+| #18 | Explicit interrupted-run recovery with OS lease and verified precondition facts; independently reviewed, closed #18 | #19 |
+| #22 | Apache-2.0 selection, canonical license and third-party notices | #23 |
+| #7 | Read-only local deployment planning; release builder, committed-source isolation, SPDX SBOM and binary scanning | #21, #24, #25, #27, #28, #29 |
 
-## Implemented development baseline
+The maintainer deferred `deploy apply` to after v1.0 in #25. Plans do not contact a cluster and cannot prove that a loopback endpoint is genuinely a disposable Kind cluster. No live resource has been changed. Recovery is explicit; legacy records or a changed embedded template may remain unrecoverable. SQLite schema 2 cannot be read by an older binary; retain the verified v1 backup. See [storage handoff](handoffs/4-codex.md), [recovery decision](decisions/0003-interrupted-run-recovery.md), [deploy/release decision](decisions/0004-local-deploy-and-release.md), and [licensing decision](decisions/licensing.md).
 
-Go CLI with read-only doctor, portable exit codes and executable smoke tests; strict JSON service manifest; embedded Python standard-library SQLite bridge with validated payloads, transactional migration and verified private v1 backups; approved sample scaffold and bounded sample verification; durable evidence/status and sanitized export. Versioned service, adapter request/response and evidence v1/v2-draft schemas with synthetic fixtures and contract tests. Go 1.27.5 minimum (ADR 0002), validator test-only, no third-party Go runtime modules. This is 1.0.0-dev, not production-ready or a stable release.
+## Verification evidence
 
-## Verification
+- Early main CI: [51324649758](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51324649758) (#2/#3/#11), [51439274142](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51439274142) (#5), [51440904984](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51440904984) (#4), [51442206609](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51442206609) (#6 exact head) and [51451980655](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51451980655) (#18 exact head) succeeded. Independent review and known limitations are recorded in issue/PR threads.
+- Current `c3c8132` main [foundation CI 51471967785](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51471967785) and [release CI 51471967817](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51471967817) succeeded. Four target archives built reproducibly with SPDX SBOMs, SHA256SUMS, license/notices and binary scans. Windows/Linux amd64 `version` and `doctor` passed from the downloaded archives. ARM64 is cross-compiled, not runtime-tested. No signing, stable publication, or production readiness is established.
+- Codex independently downloaded the exact hosted main artifact `17720458100`, verified GitHub digest and archive membership, rechecked all four checksums and SBOM bindings, reran all four binary vulnerability scans (no findings), and ran the extracted Windows amd64 CLI. Local Windows Git clone test was blocked by sandbox MSYS process restriction; hosted reproducibility checks passed. Inspection/reverification of #4/#7/#18 on current main passed all 13 storage tests, deployment and recovery tests, contract/integration tests, and build; Windows symlink tests may skip when privilege is unavailable; Linux CI supplies link coverage. No actual database is used.
 
-[Post-merge CI run 51324649758](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51324649758): all four Windows/Ubuntu and Python 3.10/3.13 jobs succeeded, including pinned Go toolchain, module checks, formatting, vet, tests, build and production/test-inclusive vulnerability checks on each OS. Prior combined exact tree run 51323106360 also passed all four. See [integration handoff](handoffs/11-codex.md) for detailed results, resolved Windows newline issue and limitations. Post-merge run [51439274142](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51439274142) for #13 passed all four jobs. Post-merge [51440904984](https://github.com/robert-mccray/FiftyTwoLabs-Forge/actions/runs/51440904984) passed all four jobs for #16; independent review no findings, test-inclusive scans passed. No live database was migrated. This does not establish production readiness.
+## Remaining release gates
 
-## Remaining work
+- #7 remains open. Claude owns the follow-up to #28 (ambient Git hooks/filters in local checkout) and #29 (Unicode 17 data notice) and `v1.0.0-rc.1` version preparation. Codex independently reviews each fix. Neither previously merged PR should be reverted; public release waits for disposition of these P2 findings and final exact-head verification.
+- P3 precision: read-only `deploy plan` does not create or migrate a Forge-default database or change rows. An externally enabled SQLite WAL journal can create `-wal`/`-shm` sidecars during read-only access, even on refusal; no database-byte change was observed. Document the limitation rather than claiming absolute no-files-created for externally modified state. See ADR 0004.
+- Check candidate revision, all four archive checksums and SBOMs, source and binary vulnerability scans, license notices, native smoke, and exact-head review/CI before requesting merge. Any tag or GitHub release publication requires separate explicit maintainer approval. No live cluster use or significant architectural change without approval.
 
-- Issue #4: completed; see [Codex handoff](handoffs/4-codex.md).
-- Issue #5: completed; bounded execution, evidence validation/redaction and CLI wiring integrated. See [Claude handoff](handoffs/5-claude.md).
-- Issue #6: Codex, scaffold safety and end-to-end tests, now unblocked. Issue #7 follows #6.
-- Issue #18: Claude, hard-kill stale run recovery needs coordinated truthful representation; no fake source fingerprint, automatic age-only cancellation, or success inferred from missing evidence.
-
-See [roadmap](ROADMAP.md), [startup prompts](runbooks/agent-startup.md), [contract decision](decisions/0001-contract-versioning.md) and [Go decision](decisions/0002-minimum-go-version.md). Use issue ownership and isolated worktrees. Maintainer approves merges and live resource changes.
+Use the [roadmap](ROADMAP.md), [startup prompts](AGENT-STARTUP-PROMPTS.md), [parallel-development runbook](runbooks/parallel-development.md) and per-issue handoffs. Scope claims and isolated worktrees are mandatory.
