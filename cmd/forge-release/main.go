@@ -46,6 +46,9 @@ func build(dest string) error {
 	if runtime.Version() != toolchain {
 		return fmt.Errorf("require %s, got %s", toolchain, runtime.Version())
 	}
+	if err := requireGit(); err != nil {
+		return err
+	}
 	root, err := git("rev-parse", "--show-toplevel")
 	if err != nil {
 		return err

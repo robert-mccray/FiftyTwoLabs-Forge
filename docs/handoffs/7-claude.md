@@ -49,5 +49,5 @@
 
 - **Published** by the maintainer on 2026-12-24 at 05:50 UTC, from `33f8761` (PR #31 merged), after Codex's review passed: <https://github.com/robert-mccray/FiftyTwoLabs-Forge/releases/tag/v1.0.0-rc.1>
 - **Checked afterwards on Linux:** the tag points to that commit. The five public files are identical to a local build, whose checksums match the hosted build. `verify.py --compare --scan --smoke` passed on the downloaded files.
-- **Follow-up on `fix/claude-7-git-minimum`:** the build refuses Git older than 2.32, which would silently ignore the isolation settings.
+- **Follow-up on `fix/claude-7-git-minimum`:** the build refuses Git older than 2.32, which would silently ignore the isolation settings. Codex's review found that the first version checked too late, after `git status`. The check now comes before every other Git command, and a stand-in Git in the tests records the calls.
 - **Open:** the full SPDX schema check in CI that Codex suggested. Builds from `main` still report `1.0.0-rc.1`, so a development build looks like the pre-release; the next version needs a maintainer decision.

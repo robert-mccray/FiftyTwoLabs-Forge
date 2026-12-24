@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -38,9 +40,14 @@ func isolateGit(in []string) []string {
 // checkGitVersion refuses a Git that would ignore the settings in isolateGit
 // without saying so. GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM came with 2.32.
 func checkGitVersion(output string) error {
-	var major, minor int
-	if _, err := fmt.Sscanf(output, "git version %d.%d", &major, &minor); err != nil {
+	match := gitVersion.FindStringSubmatch(output)
+	if match == nil {
 		return fmt.Errorf("cannot read the Git version from %q", strings.TrimSpace(output))
+	}
+	major, majorErr := strconv.Atoi(match[1])
+	minor, minorErr := strconv.Atoi(match[2])
+	if err := errors.Join(majorErr, minorErr); err != nil {
+		return err
 	}
 	if major < 2 || (major == 2 && minor < 32) {
 		return fmt.Errorf("Git 2.32 or later is required, got %d.%d", major, minor)
@@ -48,17 +55,22 @@ func checkGitVersion(output string) error {
 	return nil
 }
 
-// checkout copies one commit into a new directory. Building there means that only
-// committed files can reach a binary. Git status does not report ignored files,
-// so a clean working directory is not enough.
-func checkout(repo, dir, revision string) error {
+var gitVersion = regexp.MustCompile(`^git version ([0-9]+)\.([0-9]+)(?:[.\s]|$)`)
+
+// requireGit must come before any other Git command, because even git status can
+// run a program that the caller's configuration names. git version reads none.
+func requireGit() error {
 	installed, err := git("version")
 	if err != nil {
 		return err
 	}
-	if err := checkGitVersion(string(installed)); err != nil {
-		return err
-	}
+	return checkGitVersion(string(installed))
+}
+
+// checkout copies one commit into a new directory. Building there means that only
+// committed files can reach a binary. Git status does not report ignored files,
+// so a clean working directory is not enough.
+func checkout(repo, dir, revision string) error {
 	args := []string{"clone", "--quiet", "--no-checkout", "--template="}
 	// The clone keeps these. The attributes file has a default place in the home
 	// directory, which Git reads even without user configuration.
