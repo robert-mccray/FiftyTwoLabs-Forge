@@ -1,6 +1,6 @@
 # ADR 0004: Local deployment plan and release artifacts
 
-Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is merged in PR #24. Part 2 is not built yet. **The maintainer decided on 2026-12-23 that part 3, `apply`, is not in v1.0.**
+Status: design **merged** in PR #21, 2026-12-23. For issue #7. Part 1 is merged in PR #24. Part 2 is implemented in PRs #27–29; release hardening and final RC review remain open. **The maintainer decided on 2026-12-23 that part 3, `apply`, is not in v1.0.**
 
 ## Problem
 
@@ -18,10 +18,10 @@ The work is split so that everything except the last part can be built and teste
 
 ### 1. `forge deploy plan --service NAME --environment local`
 
-The command changes nothing and never contacts a cluster. It prints a plan as JSON and exits 0, or refuses.
+The command never contacts a cluster and does not change registered data or migrate the database. It prints a plan as JSON and exits 0, or refuses.
 
 - **Service.** It must be registered, and its project must match the approved template.
-- **Local state.** Forge reads its database without write access. It never creates or upgrades one, and refuses if the database is missing or has another schema version.
+- **Local state.** Forge reads its database without write access. It never creates or upgrades a database, and refuses if it is missing or has another schema version. Forge uses SQLite's default rollback journal; in an externally enabled WAL mode, SQLite may create `-wal` and `-shm` sidecars even on read-only access. Codex reproduced this on disposable state without changing database bytes; this is a documented limitation, not permission to modify records.
 - **Target.** Only one context name is accepted, `kind-forge-local`, which Kind gives a cluster named `forge-local`. The name is built in. There is no option to change it, and the current context is ignored.
 - **Context check.** Forge reads that one context with a fixed `kubectl config view` command, which only reads local files and hides credentials. It refuses unless all of these hold:
   - the context, cluster and user are all named `kind-forge-local`
@@ -69,4 +69,4 @@ On Windows and Linux, with a stand-in for `kubectl`: every refusal above, one at
 
 - Issue #22 adds the license files. The release build depends on it.
 - Issue #18 is merged or explicitly deferred.
-- A software bill of materials and scanning of release files are also in the architecture. They were added after this decision, under issue #7.
+- SPDX SBOM and packaged binary scans were added in #29. Prior independent review identified two P2 release gates: ambient Git hook/filter isolation in local build checkout and packaging the applicable Unicode 17 notice. Disposition both and verify the exact RC head before public release.
