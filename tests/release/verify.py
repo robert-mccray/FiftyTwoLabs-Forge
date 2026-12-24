@@ -13,13 +13,25 @@ import zipfile
 
 TARGETS = [(os_name, arch) for os_name in ('linux', 'windows') for arch in ('amd64', 'arm64')]
 NOTICES = ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'docs/licenses/go-BSD-3-Clause.txt',
-           'docs/licenses/go-PATENTS.txt', 'docs/licenses/go-cmp-BSD-3-Clause.txt', 'docs/licenses/jsonschema-go-MIT.txt']
+           'docs/licenses/go-PATENTS.txt', 'docs/licenses/go-stdlib-notices.txt',
+           'docs/licenses/go-cmp-BSD-3-Clause.txt', 'docs/licenses/jsonschema-go-MIT.txt']
+SBOM = 'SBOM.spdx.json'
+SCANNER = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0'
 NAMES = {f'forge-{os_name}-{arch}.zip' for os_name, arch in TARGETS}
 
 
 def require(condition, message):
     if not condition:
         raise SystemExit(message)
+
+
+def verify_sbom(sbom, content, binary, revision, name):
+    require(sbom['spdxVersion'] == 'SPDX-2.3', f'unexpected SBOM format: {name}')
+    components = {(package['name'], package['versionInfo']) for package in sbom['packages']}
+    require(components == {('FiftyTwoLabs-Forge', revision), ('stdlib', '1.27.5')}, f'unexpected SBOM components: {name}')
+    require(len(sbom['files']) == 1 and sbom['files'][0]['fileName'] == f'./{binary}', f'unexpected SBOM files: {name}')
+    digests = {entry['algorithm']: entry['checksumValue'] for entry in sbom['files'][0]['checksums']}
+    require(digests.get('SHA256') == hashlib.sha256(content).hexdigest(), f'SBOM describes another binary: {name}')
 
 
 def verify(directory):
@@ -43,15 +55,28 @@ def verify(directory):
         binary = 'forge.exe' if os_name == 'windows' else 'forge'
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
-            require(len(names) == len(set(names)) and set(names) == set(NOTICES) | {binary, 'RELEASE-INFO.txt'}, f'unexpected archive member: {name}')
+            require(len(names) == len(set(names)) and set(names) == set(NOTICES) | {binary, 'RELEASE-INFO.txt', SBOM}, f'unexpected archive member: {name}')
             require(archive.testzip() is None, f'bad ZIP CRC: {name}')
             for entry, content in notices.items():
                 require(archive.read(entry) == content, f'changed notice {entry}: {name}')
             info = archive.read('RELEASE-INFO.txt').decode('utf-8').splitlines()
             require(f'Revision: {revision}' in info and 'Toolchain: go1.27.5' in info and f'Target: {os_name}/{arch}' in info, f'wrong release metadata: {name}')
             require(archive.getinfo(binary).file_size > 0 and archive.getinfo(binary).external_attr >> 16 & stat.S_IXUSR, f'missing executable mode: {name}')
-    print('Verified four archive checksums, exact members, committed notices and source revision.')
+            verify_sbom(json.loads(archive.read(SBOM)), archive.read(binary), binary, revision, name)
+    print('Verified four archive checksums, exact members, committed notices, source revision and SBOMs.')
     return hashes
+
+
+def scan(directory):
+    """Check the shipped binaries, not the source, for known vulnerabilities."""
+    with tempfile.TemporaryDirectory(prefix='forge-release-scan-') as temp:
+        for os_name, arch in TARGETS:
+            binary = Path(temp) / f'forge-{os_name}-{arch}'
+            with zipfile.ZipFile(directory / f'forge-{os_name}-{arch}.zip') as archive:
+                binary.write_bytes(archive.read('forge.exe' if os_name == 'windows' else 'forge'))
+            result = subprocess.run(['go', 'run', SCANNER, '-mode=binary', str(binary)], timeout=300)
+            require(result.returncode == 0, f'vulnerability scan failed: {binary.name}')
+    print('Scanned the four release binaries: no known vulnerabilities in the code they contain.')
 
 
 def smoke(directory):
@@ -79,6 +104,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('directory', type=Path)
     parser.add_argument('--compare', type=Path)
+    parser.add_argument('--scan', action='store_true', help='needs Go and network access')
     parser.add_argument('--smoke', action='store_true')
     args = parser.parse_args()
     hashes = verify(args.directory)
@@ -86,6 +112,8 @@ def main():
         require(hashes == verify(args.compare), 'rebuild archive hashes differ')
         require((args.directory / 'SHA256SUMS').read_bytes() == (args.compare / 'SHA256SUMS').read_bytes(), 'rebuild manifests differ')
         print('Independent builds produced identical archives and checksum manifest.')
+    if args.scan:
+        scan(args.directory)
     if args.smoke:
         smoke(args.directory)
 

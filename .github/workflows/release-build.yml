@@ -33,6 +33,8 @@ jobs:
           go run ./cmd/forge-release --out "$RUNNER_TEMP/forge-release-b"
       - name: Verify reproducibility, licenses and checksums
         run: python tests/release/verify.py "$RUNNER_TEMP/forge-release-a" --compare "$RUNNER_TEMP/forge-release-b"
+      - name: Scan the finished binaries for known vulnerabilities
+        run: python tests/release/verify.py "$RUNNER_TEMP/forge-release-a" --scan
       - name: Show checksums, so that a local rebuild can be compared
         run: cat "$RUNNER_TEMP/forge-release-a/SHA256SUMS"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

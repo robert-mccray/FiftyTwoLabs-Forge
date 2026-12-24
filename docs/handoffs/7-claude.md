@@ -22,4 +22,15 @@
 - **Problem:** the review of PR #27 found that files Git ignores, such as `sample/__pycache__`, could get into a release binary. The PR was merged before the fix.
 - **Fix:** the build uses a fresh local clone of the commit, the embed line names its three files, and only Go settings that say where to find and check modules are taken from the caller.
 - **Tests:** `TestCheckoutHasOnlyCommittedFiles`, `TestOnlyApprovedFilesAreEmbedded`, and a release workflow that does its second build with ignored files present and compares the hashes.
-- **Still open before a release:** a software bill of materials, scanning the final files, and the standard-library notices.
+- **Left for the next change:** a software bill of materials, scanning the final files, and the standard-library notices.
+
+## Bill of materials, notices and binary scan
+
+- **Branch and base:** `feat/claude-7-release-inventory`, from `637aef1` (PR #28 merged).
+- **Bill of materials:** each archive carries `SBOM.spdx.json` (SPDX 2.3) for its binary: Forge at the commit, and the Go standard library. The build already refuses a binary with any third-party module. The date is the commit time, so rebuilds stay identical.
+- **Notices:** `docs/licenses/go-stdlib-notices.txt` holds the notices that compiled standard library files carry besides the Go license. `TestStandardLibraryNotices` compares it with the pinned toolchain, for all four targets.
+- **Scan:** `verify.py --scan` runs `govulncheck` v1.11.0 on the binaries taken from the archives. The release workflow runs it.
+- **Checks on Linux amd64, Go 1.27.5:** all Go tests; vet for Linux, Windows and darwin; tidy, module verification and the source scan; two builds with identical archives; the scan and the native smoke test. `spdx-tools` 0.8.3 accepted all four documents (run by hand, not in CI).
+- **Checks that the new checks fail when they should:** a binary built with Go 1.23.12 is reported by the scan; a missing notice line or file name fails the test; a bill of materials from another archive is refused.
+- **Limits:** the notices test looks for copyright and public-domain wording, so it does not cover data without such a line, such as the Unicode tables. This is not legal advice. The scan knows only the vulnerabilities published on the day it runs.
+- **Still open before a release:** independent review, and the maintainer's approval to publish.
