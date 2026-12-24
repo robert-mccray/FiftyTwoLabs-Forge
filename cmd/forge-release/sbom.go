@@ -87,7 +87,7 @@ func sbom(t target, revision string, committed time.Time, bin string, binary []b
 				Name: "FiftyTwoLabs-Forge", ID: "SPDXRef-Package-forge", Version: revision,
 				Download:         "git+" + repository + "@" + revision,
 				LicenseConcluded: "NOASSERTION", LicenseDeclared: "Apache-2.0", Copyright: "NOASSERTION", Purpose: "APPLICATION",
-				References: []spdxExternalRef{{"PACKAGE-MANAGER", "purl", "pkg:golang/github.com/robert-mccray/FiftyTwoLabs-Forge@" + revision}},
+				References: []spdxExternalRef{{"PACKAGE-MANAGER", "purl", "pkg:golang/github.com/robert-mccray/fiftytwolabs-forge@" + revision}},
 			},
 			{
 				Name: "stdlib", ID: "SPDXRef-Package-go-stdlib", Version: version,
