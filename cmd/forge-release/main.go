@@ -39,14 +39,6 @@ func main() {
 	}
 }
 
-func git(args ...string) ([]byte, error) {
-	b, err := exec.Command("git", args...).Output()
-	if err != nil {
-		return nil, fmt.Errorf("git %s: %w", args[0], err)
-	}
-	return b, nil
-}
-
 func build(dest string) error {
 	if runtime.Version() != toolchain {
 		return fmt.Errorf("require %s, got %s", toolchain, runtime.Version())
@@ -178,18 +170,6 @@ func build(dest string) error {
 	return writeNew(filepath.Join(dest, "SHA256SUMS"), []byte(manifest.String()))
 }
 
-// checkout copies one commit into a new directory. Building there means that only
-// committed files can reach a binary. Git status does not report ignored files,
-// so a clean working directory is not enough.
-func checkout(repo, dir, revision string) error {
-	// No templates means no hooks, and line endings do not depend on the system.
-	if _, err := git("clone", "--quiet", "--no-checkout", "--template=", "--config", "core.autocrlf=false", "--config", "core.eol=lf", "--", repo, dir); err != nil {
-		return err
-	}
-	_, err := git("-C", dir, "checkout", "--quiet", "--detach", revision)
-	return err
-}
-
 // inherited are the Go settings a build may take from its caller. They say where
 // Go finds and checks modules, not what it builds.
 var inherited = map[string]bool{
@@ -200,7 +180,8 @@ var inherited = map[string]bool{
 func buildEnv(in []string, t target) []string {
 	overrides := map[string]string{"GOOS": t.os, "GOARCH": t.arch, "CGO_ENABLED": "0", "GOFLAGS": "", "GOTOOLCHAIN": "local", "GOEXPERIMENT": "", "GOWORK": "off", "GOAMD64": "v1", "GOARM64": "v8.0", "GOENV": "off"}
 	out := []string{}
-	for _, pair := range in {
+	// Go runs Git to record the revision.
+	for _, pair := range isolateGit(in) {
 		key, _, _ := strings.Cut(pair, "=")
 		key = strings.ToUpper(key)
 		if _, ok := overrides[key]; ok || (strings.HasPrefix(key, "GO") && !inherited[key]) {
